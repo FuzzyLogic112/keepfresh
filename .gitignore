@@ -3,6 +3,7 @@ dist/
 dev-dist/
 .vite/
 coverage/
+*.tsbuildinfo
 *.local
 .DS_Store
 Thumbs.db
