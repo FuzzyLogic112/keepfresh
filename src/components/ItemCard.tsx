@@ -39,6 +39,8 @@ interface ItemCardProps {
   onDelete: (item: ReminderItem) => void;
 }
 
+const DIAL_ANGLES = Array.from({ length: 12 }, (_, idx) => idx * 30);
+
 function getUrgencyStyle(level: UrgencyLevel) {
   switch (level) {
     case 'overdue':
@@ -95,10 +97,11 @@ export function ItemCard({
   const categoryMeta = getCategoryMeta(item.category, categoryMap);
   const progressPct = getFreshnessPercent(item, days);
 
-  const canRenew = item.status === 'active' && (Boolean(item.cycle) || item.category === 'subscription');
+  const canRenew =
+    item.status === 'active' && (Boolean(item.cycle) || item.category === 'subscription');
 
-  // Apple Watch / Health radial ring geometry
-  const radius = 25;
+  // Double-layer precision Apple Watch / Health countdown ring
+  const radius = 24.5;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progressPct / 100);
 
@@ -135,7 +138,7 @@ export function ItemCard({
       layout={!draggable}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       style={dragStyle}
-      className="apple-card-interactive relative flex flex-col justify-between rounded-[20px] overflow-hidden"
+      className="apple-card-interactive relative flex flex-col justify-between rounded-[22px] overflow-hidden"
     >
       {/* Card Content */}
       <div className="p-4 sm:p-5 pb-3.5 flex items-start justify-between gap-4">
@@ -241,32 +244,70 @@ export function ItemCard({
           )}
         </div>
 
-        {/* Apple Health / Activity Radial Countdown Ring */}
+        {/* Precision Double-Layer Apple Health / Watch Dial Ring */}
         <div className="shrink-0 flex flex-col items-center">
-          <div className="relative w-[62px] h-[62px] flex items-center justify-center">
-            <svg
-              viewBox="0 0 60 60"
-              className="w-full h-full -rotate-90"
-              aria-hidden="true"
-            >
+          <div className="relative w-[68px] h-[68px] flex items-center justify-center">
+            <svg viewBox="0 0 68 68" className="w-full h-full" aria-hidden="true">
+              {/* Subtle 12-hour precision micro dial dots */}
+              {DIAL_ANGLES.map((deg) => {
+                const rad = (deg * Math.PI) / 180;
+                const x = 34 + Math.cos(rad) * 30.2;
+                const y = 34 + Math.sin(rad) * 30.2;
+                return (
+                  <circle
+                    key={deg}
+                    cx={x}
+                    cy={y}
+                    r={deg % 90 === 0 ? 1.1 : 0.75}
+                    fill="var(--ink-3)"
+                    opacity={deg % 90 === 0 ? 0.34 : 0.18}
+                  />
+                );
+              })}
+
+              {/* Soft radial backdrop fill */}
+              <circle cx="34" cy="34" r="22" fill={style.bg} opacity="0.65" />
+
+              {/* Track ring */}
               <circle
-                cx="30"
-                cy="30"
+                cx="34"
+                cy="34"
                 r={radius}
                 fill="none"
                 stroke="var(--bg-tint)"
-                strokeWidth="4.5"
+                strokeWidth="4.2"
               />
+
+              {/* Subtle outer halo arc */}
               <circle
-                cx="30"
-                cy="30"
+                cx="34"
+                cy="34"
                 r={radius}
                 fill="none"
                 stroke={style.ring}
-                strokeWidth="4.5"
+                strokeWidth="7.5"
+                strokeOpacity="0.14"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
+                transform="rotate(-90 34 34)"
+                style={{
+                  transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+
+              {/* Crisp foreground progress arc */}
+              <circle
+                cx="34"
+                cy="34"
+                r={radius}
+                fill="none"
+                stroke={style.ring}
+                strokeWidth="4.2"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                transform="rotate(-90 34 34)"
                 style={{
                   transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
@@ -274,7 +315,7 @@ export function ItemCard({
             </svg>
             <span
               className={`absolute font-semibold tabular-nums tracking-[-0.03em] leading-none ${
-                ringValue.length >= 3 ? 'text-[13px]' : 'text-[18px]'
+                ringValue.length >= 3 ? 'text-[13px]' : 'text-[19px]'
               }`}
               style={{ color: style.ink }}
             >
@@ -295,7 +336,7 @@ export function ItemCard({
         className="px-4 py-2.5 border-t flex items-center justify-between gap-2"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 45%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 48%, transparent)',
         }}
       >
         <div className="flex items-center gap-1.5 flex-wrap">

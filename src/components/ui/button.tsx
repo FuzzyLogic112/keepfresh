@@ -9,10 +9,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary:
-          'bg-[var(--cta-bg)] text-[var(--cta-ink)] hover:bg-[var(--cta-hover)] ' +
-          'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_8px_rgba(0,113,227,0.25)] ' +
-          'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_14px_rgba(0,113,227,0.34)]',
+        primary: 'apple-primary-btn',
         soft:
           'bg-[var(--brand-soft)] text-[var(--brand-ink)] hover:bg-[var(--brand-soft-hover)]',
         secondary:
@@ -24,7 +21,7 @@ const buttonVariants = cva(
         danger:
           'bg-[var(--danger-bg)] text-[var(--danger-ink)] hover:opacity-85',
         dangerSolid:
-          'bg-[var(--danger-bar)] text-white shadow-[0_2px_8px_rgba(255,59,48,0.28)] hover:opacity-95',
+          'bg-[var(--danger-bar)] text-white shadow-[0_3px_10px_rgba(255,59,48,0.28)] hover:opacity-95',
       },
       size: {
         xs: 'h-7 px-2.5 text-xs rounded-full',

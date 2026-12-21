@@ -2,20 +2,15 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import {
   DatabaseBackup,
   Download,
-  Moon,
+  Palette,
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
 import type { CategoryMeta, QuickTemplate, ReminderItem } from '../types/item';
-import {
-  downloadJsonBackup,
-  parseAndValidateBackup,
-  type ThemeMode,
-} from '../utils/storage';
+import { downloadJsonBackup, parseAndValidateBackup } from '../utils/storage';
 import { Button } from './ui/button';
 import { Dialog, DialogSheet } from './ui/dialog';
 
@@ -24,10 +19,11 @@ interface BackupModalProps {
   items: ReminderItem[];
   customCategories: CategoryMeta[];
   customTemplates: QuickTemplate[];
-  theme: ThemeMode;
+  activePresetName: string;
+  activeAccent: string;
   canInstallPwa: boolean;
   onTriggerInstallPwa: () => void;
-  onToggleTheme: () => void;
+  onOpenAppearance: () => void;
   onImportBackup: (
     payload: {
       items: ReminderItem[];
@@ -46,10 +42,11 @@ export function BackupModal({
   items,
   customCategories,
   customTemplates,
-  theme,
+  activePresetName,
+  activeAccent,
   canInstallPwa,
   onTriggerInstallPwa,
-  onToggleTheme,
+  onOpenAppearance,
   onImportBackup,
   onClearDemoItems,
   onRestoreDemoItems,
@@ -231,9 +228,13 @@ export function BackupModal({
 
           {/* Theme & Demo data controls */}
           <div className="grid grid-cols-2 gap-2.5">
-            <Button variant="secondary" size="md" onClick={onToggleTheme}>
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-              {theme === 'light' ? '深色外观' : '浅色外观'}
+            <Button variant="secondary" size="md" onClick={onOpenAppearance}>
+              <span
+                className="w-3 h-3 rounded-full shrink-0"
+                style={{ backgroundColor: activeAccent }}
+              />
+              <Palette className="w-3.5 h-3.5 opacity-80" />
+              画风 · {activePresetName}
             </Button>
 
             {demoCount > 0 ? (

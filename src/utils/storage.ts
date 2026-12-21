@@ -8,6 +8,12 @@ import type {
   QuickTemplate,
   ReminderItem,
 } from '../types/item';
+import {
+  THEME_PRESET_MAP,
+  isValidHexColor,
+  type ThemePreference,
+  type ThemePresetId,
+} from '../data/themes';
 import { isValidDateString, isValidTimeString } from './dateCalc';
 
 const DB_NAME = 'keepfresh-db';
@@ -16,6 +22,7 @@ const STORE_NAME = 'items';
 const FALLBACK_KEY = 'keepfresh:items:v1';
 const INITIALIZED_KEY = 'keepfresh:initialized:v1';
 const THEME_KEY = 'keepfresh:theme:v1';
+const THEME_PREF_KEY = 'keepfresh:theme-pref:v2';
 const CUSTOM_CATEGORIES_KEY = 'keepfresh:custom-categories:v1';
 const CUSTOM_TEMPLATES_KEY = 'keepfresh:custom-templates:v1';
 
@@ -373,12 +380,40 @@ export function saveCustomTemplates(templates: QuickTemplate[]): void {
 }
 
 export function loadSavedTheme(): ThemeMode {
-  const saved = safeGetLocalStorage(THEME_KEY);
-  if (saved === 'light' || saved === 'dark') return saved;
-  return 'light';
+  const pref = loadThemePreference();
+  return THEME_PRESET_MAP[pref.preset]?.mode ?? 'light';
 }
 
 export function saveTheme(mode: ThemeMode): void {
+  safeSetLocalStorage(THEME_KEY, mode);
+}
+
+export function loadThemePreference(): ThemePreference {
+  const raw = safeGetLocalStorage(THEME_PREF_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<ThemePreference>;
+      if (parsed.preset && parsed.preset in THEME_PRESET_MAP) {
+        return {
+          preset: parsed.preset as ThemePresetId,
+          customAccent:
+            typeof parsed.customAccent === 'string' && isValidHexColor(parsed.customAccent)
+              ? parsed.customAccent
+              : undefined,
+        };
+      }
+    } catch {
+      // fall through to legacy key
+    }
+  }
+  const legacy = safeGetLocalStorage(THEME_KEY);
+  if (legacy === 'dark') return { preset: 'apple-obsidian' };
+  return { preset: 'apple-frost' };
+}
+
+export function saveThemePreference(pref: ThemePreference): void {
+  safeSetLocalStorage(THEME_PREF_KEY, JSON.stringify(pref));
+  const mode = THEME_PRESET_MAP[pref.preset]?.mode ?? 'light';
   safeSetLocalStorage(THEME_KEY, mode);
 }
 

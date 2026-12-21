@@ -27,11 +27,10 @@ import {
   Home,
   Layers,
   LayoutGrid,
-  Moon,
+  Palette,
   Plus,
   RefreshCw,
   Search,
-  Sun,
   Wallet,
   X,
 } from 'lucide-react';
@@ -54,21 +53,27 @@ import {
 } from './utils/dateCalc';
 import { buildIcsForItem, downloadIcsFile } from './utils/icsExport';
 import {
+  THEME_PRESET_MAP,
+  applyThemeToDocument,
+  getReadableOnColor,
+  type ThemePreference,
+} from './data/themes';
+import {
   loadCustomCategories,
   loadCustomTemplates,
-  loadSavedTheme,
   loadStoredItems,
+  loadThemePreference,
   mergeById,
   mergeImportedItems,
   saveCustomCategories,
   saveCustomTemplates,
   saveStoredItems,
-  saveTheme,
-  type ThemeMode,
+  saveThemePreference,
 } from './utils/storage';
 import { AppleCategoryBadge } from './components/CategoryIcon';
 import { ItemCard } from './components/ItemCard';
 import { AddEditModal } from './components/AddEditModal';
+import { AppearanceModal } from './components/AppearanceModal';
 import { CalendarModal } from './components/CalendarModal';
 import { BackupModal } from './components/BackupModal';
 import { CategoryManagerModal } from './components/CategoryManagerModal';
@@ -90,6 +95,15 @@ interface BeforeInstallPromptEvent extends Event {
 
 const APPLE_SPRING = { type: 'spring' as const, stiffness: 460, damping: 34, mass: 0.8 };
 
+function formatCalmDateHeader(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '今天';
+  const [y, m, d] = parts;
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const wd = weekdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] ?? '';
+  return `${m} 月 ${d} 日 · ${wd}`;
+}
+
 export default function App() {
   const todayStr = getTodayString();
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
@@ -102,7 +116,10 @@ export default function App() {
     loadCustomTemplates(),
   );
   const [hydrated, setHydrated] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>(() => loadSavedTheme());
+  const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
+  const activeThemeMeta = THEME_PRESET_MAP[themePref.preset] ?? THEME_PRESET_MAP['apple-frost'];
+  const themeMode = activeThemeMeta.mode;
+  const activeAccent = themePref.customAccent ?? activeThemeMeta.defaultAccent;
 
   const [activeView, setActiveView] = useState<MainView>('list');
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
@@ -116,6 +133,7 @@ export default function App() {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [appearanceModalOpen, setAppearanceModalOpen] = useState(false);
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -130,11 +148,11 @@ export default function App() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // Sync theme
+  // Sync theme preset & custom accent
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    saveTheme(theme);
-  }, [theme]);
+    applyThemeToDocument(themePref);
+    saveThemePreference(themePref);
+  }, [themePref]);
 
   // Capture PWA install prompt
   useEffect(() => {
@@ -156,7 +174,14 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      if (isTyping || addModalOpen || calendarModalOpen || backupModalOpen || categoryModalOpen) {
+      if (
+        isTyping ||
+        addModalOpen ||
+        calendarModalOpen ||
+        backupModalOpen ||
+        categoryModalOpen ||
+        appearanceModalOpen
+      ) {
         return;
       }
       if (e.key === '/') {
@@ -171,7 +196,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addModalOpen, calendarModalOpen, backupModalOpen, categoryModalOpen]);
+  }, [addModalOpen, calendarModalOpen, backupModalOpen, categoryModalOpen, appearanceModalOpen]);
 
   // Load items
   useEffect(() => {
@@ -504,7 +529,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
-        <div className="min-h-screen flex flex-col md:flex-row">
+        <div className="min-h-screen flex flex-col md:flex-row app-ambient-backdrop">
           {/* macOS Sequoia Vibrancy Sidebar */}
           <aside
             className="hidden md:flex md:w-[272px] shrink-0 flex-col border-r sticky top-0 h-screen apple-vibrancy"
@@ -512,11 +537,7 @@ export default function App() {
           >
             {/* Brand */}
             <div className="px-5 pt-6 pb-4 flex items-center gap-3">
-              <img
-                src="./favicon.svg"
-                alt="保鲜防忘图标"
-                className="w-9 h-9 rounded-[10px] shrink-0 shadow-xs"
-              />
+              <KeepFreshBrandMark accent={activeAccent} size="md" />
               <div className="min-w-0">
                 <h1
                   className="text-[16px] font-semibold tracking-[-0.02em] leading-tight"
@@ -542,7 +563,13 @@ export default function App() {
                   <Plus className="w-4 h-4" strokeWidth={2.2} />
                   记一条提醒
                 </span>
-                <span className="text-[10px] font-mono opacity-80 px-1.5 py-0.5 rounded-md bg-white/20">
+                <span
+                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-md"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--cta-ink) 16%, transparent)',
+                    color: 'var(--cta-ink)',
+                  }}
+                >
                   N
                 </span>
               </Button>
@@ -576,7 +603,10 @@ export default function App() {
               <SidebarNavItem
                 active={activeView === 'insights'}
                 icon={
-                  <span className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white bg-[#0071E3]">
+                  <span
+                    className="w-6 h-6 rounded-full inline-flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--brand)', color: 'var(--cta-ink)' }}
+                  >
                     <BarChart3 className="w-3.5 h-3.5" strokeWidth={2} />
                   </span>
                 }
@@ -655,15 +685,17 @@ export default function App() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+                  onClick={() => setAppearanceModalOpen(true)}
                   className="h-9"
                 >
-                  {theme === 'light' ? (
-                    <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  ) : (
-                    <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  )}
-                  {theme === 'light' ? '深色' : '浅色'}
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: activeAccent,
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 0 0 1px rgba(0,0,0,0.1)',
+                    }}
+                  />
+                  画风主题
                 </Button>
               </div>
             </div>
@@ -675,11 +707,7 @@ export default function App() {
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src="./favicon.svg"
-                alt="保鲜防忘"
-                className="w-8 h-8 rounded-[9px] shrink-0"
-              />
+              <KeepFreshBrandMark accent={activeAccent} size="sm" />
               <div className="min-w-0">
                 <div
                   className="text-[15px] font-semibold tracking-[-0.02em] leading-tight"
@@ -688,7 +716,7 @@ export default function App() {
                   保鲜防忘
                 </div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-3)' }}>
-                  离线单机 · 自定义分类
+                  {activeThemeMeta.name} · 离线单机
                 </div>
               </div>
             </div>
@@ -713,14 +741,15 @@ export default function App() {
               <Button
                 variant="secondary"
                 size="icon"
-                aria-label="切换明暗外观"
-                onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+                aria-label="切换画风与主题"
+                onClick={() => setAppearanceModalOpen(true)}
+                className="relative"
               >
-                {theme === 'light' ? (
-                  <Moon className="w-4 h-4" strokeWidth={1.8} />
-                ) : (
-                  <Sun className="w-4 h-4" strokeWidth={1.8} />
-                )}
+                <Palette className="w-4 h-4" strokeWidth={1.8} />
+                <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-1 ring-white/80"
+                  style={{ backgroundColor: activeAccent }}
+                />
               </Button>
             </div>
           </header>
@@ -767,6 +796,42 @@ export default function App() {
                 )}
               </AnimatePresence>
 
+              {/* Calm Editorial Context Strip (Desktop) */}
+              <div className="hidden md:flex items-center justify-between gap-4 -mb-1">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="text-[13px] font-semibold tracking-[-0.015em]"
+                    style={{ color: 'var(--ink-1)' }}
+                  >
+                    今天 · {formatCalmDateHeader(todayStr)}
+                  </span>
+                  <span style={{ color: 'var(--border-strong)' }}>·</span>
+                  <span className="text-[12px] truncate" style={{ color: 'var(--ink-3)' }}>
+                    {summary.dueWithin7DaysCount > 0
+                      ? `近 7 天有 ${summary.dueWithin7DaysCount} 项待关注，建议优先处理`
+                      : '所有重要提醒均处于健康状态'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setAppearanceModalOpen(true)}
+                  aria-label="打开画风与质感主题设置"
+                  className="apple-card inline-flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-[transform,box-shadow] duration-150 active:scale-[0.96] shrink-0"
+                  style={{ color: 'var(--ink-2)' }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: activeAccent,
+                      boxShadow: `0 0 0 2px color-mix(in srgb, ${activeAccent} 22%, transparent)`,
+                    }}
+                  />
+                  <span>画风 · {activeThemeMeta.name}</span>
+                  <Palette className="w-3.5 h-3.5 opacity-70" strokeWidth={1.8} />
+                </button>
+              </div>
+
               {/* Apple Reminders Style 4-Tile Smart Summary Grid */}
               <section
                 aria-label="智能概览卡片"
@@ -786,7 +851,7 @@ export default function App() {
 
                 <AppleSmartTile
                   icon={<Wallet className="w-4 h-4" strokeWidth={2} />}
-                  iconBg="#0071E3"
+                  iconBg={activeAccent}
                   label="月均周期花销"
                   value={`¥${summary.monthlySubscriptionSpend.toFixed(0)}`}
                   sub={
@@ -820,7 +885,7 @@ export default function App() {
                   label="全部有效"
                   value={String(summary.activeCount)}
                   sub={`${allCategories.length} 个分类 · 已归档 ${summary.archivedCount}`}
-                  active={activeView === 'list' && activeFilter === 'all'}
+                  active={false}
                   onClick={() => selectFilterAndShowList('all')}
                 />
               </section>
@@ -828,15 +893,15 @@ export default function App() {
               {/* Demo Strip */}
               {demoCount > 0 && (
                 <div
-                  className="apple-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="apple-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
                   style={{ color: 'var(--ink-2)' }}
                 >
-                  <span>
+                  <span className="truncate">
                     当前含 <strong className="font-semibold">{demoCount} 条示例</strong>
-                    ，方便体验倒计时环、趋势洞察与自定义分类
+                    ，体验完可随时一键清空
                   </span>
-                  <Button variant="ghost" size="xs" onClick={handleClearDemo}>
-                    一键清空示例
+                  <Button variant="ghost" size="xs" onClick={handleClearDemo} className="shrink-0">
+                    清空示例
                   </Button>
                 </div>
               )}
@@ -1238,19 +1303,30 @@ export default function App() {
             items={items}
             customCategories={customCategories}
             customTemplates={customTemplates}
-            theme={theme}
+            activePresetName={activeThemeMeta.name}
+            activeAccent={activeAccent}
             canInstallPwa={Boolean(installPrompt)}
             onTriggerInstallPwa={() => void handleTriggerInstall()}
-            onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            onOpenAppearance={() => {
+              setBackupModalOpen(false);
+              setAppearanceModalOpen(true);
+            }}
             onImportBackup={handleImportBackup}
             onClearDemoItems={handleClearDemo}
             onRestoreDemoItems={handleRestoreDemo}
             onClose={() => setBackupModalOpen(false)}
           />
 
+          <AppearanceModal
+            open={appearanceModalOpen}
+            preference={themePref}
+            onChange={setThemePref}
+            onClose={() => setAppearanceModalOpen(false)}
+          />
+
           <Toaster
             position="bottom-center"
-            theme={theme}
+            theme={themeMode}
             richColors
             offset={{ bottom: 72 }}
             mobileOffset={{ bottom: 78 }}
@@ -1258,6 +1334,47 @@ export default function App() {
         </div>
       </TooltipProvider>
     </MotionConfig>
+  );
+}
+
+function KeepFreshBrandMark({ accent, size }: { accent: string; size: 'sm' | 'md' }) {
+  const ink = getReadableOnColor(accent);
+  const dim = size === 'sm' ? 'w-8 h-8 rounded-[9px]' : 'w-9 h-9 rounded-[11px]';
+  return (
+    <span
+      aria-hidden="true"
+      className={`${dim} shrink-0 inline-flex items-center justify-center relative overflow-hidden`}
+      style={{
+        backgroundColor: accent,
+        backgroundImage: `linear-gradient(155deg, color-mix(in srgb, ${accent} 78%, white) 0%, ${accent} 55%, color-mix(in srgb, ${accent} 76%, black) 100%)`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.38), 0 4px 12px -3px color-mix(in srgb, ${accent} 52%, transparent)`,
+        color: ink,
+      }}
+    >
+      <svg viewBox="0 0 24 24" className={size === 'sm' ? 'w-4.5 h-4.5' : 'w-5 h-5'} fill="none">
+        <circle
+          cx="12"
+          cy="12"
+          r="7.6"
+          stroke="currentColor"
+          strokeOpacity="0.34"
+          strokeWidth="1.9"
+        />
+        <path
+          d="M12 4.4A7.6 7.6 0 1 1 6.1 16.8"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+        />
+        <path
+          d="M9.1 12.2l2 2 4.1-4.3"
+          stroke="currentColor"
+          strokeWidth="2.15"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
 
@@ -1278,23 +1395,26 @@ function AppleSmartTile({
   active: boolean;
   onClick: () => void;
 }) {
+  const iconInk = getReadableOnColor(iconBg);
   return (
     <button
       type="button"
       onClick={onClick}
-      className="apple-card-interactive text-left rounded-[20px] p-4 cursor-pointer active:scale-[0.97]"
+      className="apple-card-interactive text-left rounded-[22px] p-4 cursor-pointer active:scale-[0.97]"
       style={{
+        backgroundImage: `radial-gradient(150px 96px at 14% 12%, color-mix(in srgb, ${iconBg} 11%, transparent), transparent 74%)`,
         boxShadow: active
-          ? `0 0 0 2px ${iconBg}, var(--shadow-card)`
+          ? `0 0 0 1.5px color-mix(in srgb, ${iconBg} 72%, transparent), var(--shadow-card)`
           : undefined,
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="w-8 h-8 rounded-full inline-flex items-center justify-center text-white shrink-0"
+          className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
           style={{
             backgroundColor: iconBg,
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28)',
+            color: iconInk,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.34), 0 4px 10px -3px color-mix(in srgb, ${iconBg} 50%, transparent)`,
           }}
         >
           {icon}
@@ -1390,7 +1510,9 @@ function MobilePill({
       style={{
         backgroundColor: active ? 'var(--cta-bg)' : 'var(--bg-surface)',
         color: active ? 'var(--cta-ink)' : 'var(--ink-1)',
-        boxShadow: active ? '0 2px 8px rgba(0,113,227,0.25)' : 'var(--shadow-pill)',
+        boxShadow: active
+          ? '0 2px 8px color-mix(in srgb, var(--brand) 28%, transparent)'
+          : 'var(--shadow-pill)',
       }}
     >
       {label}
