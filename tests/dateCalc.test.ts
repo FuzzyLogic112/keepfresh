@@ -7,6 +7,7 @@ import {
   calculateExpiryFromShelfLife,
   formatMoney,
   getDaysRemaining,
+  getFreshnessPercent,
   getUrgencyLevel,
   isValidDateString,
   isValidTimeString,
@@ -133,5 +134,17 @@ describe('dateCalc', () => {
     expect(summary.hasForeignCurrency).toBe(true);
     expect(summary.countsByCategory['custom-pet']).toBe(1);
     expect(summary.monthlySubscriptionSpend).toBeCloseTo(20 * 7.25 + 30, 2);
+  });
+
+  it('guards non-positive/NaN prices and bounds freshness ring percentages safely', () => {
+    expect(calcMonthlyCost(0, 'monthly')).toBe(0);
+    expect(calcMonthlyCost(-10, 'monthly')).toBe(0);
+    expect(calcMonthlyCost(Number.NaN, 'yearly')).toBe(0);
+    expect(calcYearlyCost(undefined, 'monthly')).toBe(0);
+
+    expect(getFreshnessPercent(makeItem({ status: 'archived' }), 10)).toBe(0);
+    expect(getFreshnessPercent(makeItem(), -3)).toBe(4);
+    expect(getFreshnessPercent(makeItem({ spanDays: 30 }), 15)).toBe(50);
+    expect(getFreshnessPercent(makeItem({ spanDays: 30 }), 120)).toBe(100);
   });
 });

@@ -176,8 +176,7 @@ export function CategoryManagerModal({
           {/* Custom Category Creator Form */}
           <form
             onSubmit={handleCreate}
-            className="rounded-[18px] p-4 space-y-4"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
+            className="apple-modal-well rounded-[18px] p-4 space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { BookmarkPlus, Plus, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import {
   CURRENCY_LIST,
@@ -34,6 +34,7 @@ interface AddEditModalProps {
   customTemplates: QuickTemplate[];
   onOpenCategoryManager: () => void;
   onSaveCustomTemplate: (tpl: QuickTemplate) => void;
+  onDeleteCustomTemplate?: (id: string) => void;
   onClose: () => void;
   onSave: (item: ReminderItem) => void;
   onDelete?: (item: ReminderItem) => void;
@@ -72,6 +73,7 @@ export function AddEditModal({
   customTemplates,
   onOpenCategoryManager,
   onSaveCustomTemplate,
+  onDeleteCustomTemplate,
   onClose,
   onSave,
   onDelete,
@@ -111,8 +113,16 @@ export function AddEditModal({
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const prevOpenRef = useRef(false);
+  const prevEditIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !prevOpenRef.current;
+    const editTargetChanged = open && (editingItem?.id ?? null) !== prevEditIdRef.current;
+    prevOpenRef.current = open;
+    prevEditIdRef.current = open ? (editingItem?.id ?? null) : null;
+
+    if (!justOpened && !editTargetChanged) return;
     setError('');
     setConfirmDelete(false);
     setSaveAsTemplate(false);
@@ -396,10 +406,7 @@ export function AddEditModal({
 
           {/* Quick Templates */}
           {!editingItem && templatesForCategory.length > 0 && (
-            <div
-              className="rounded-[16px] p-3.5"
-              style={{ backgroundColor: 'var(--bg-canvas)' }}
-            >
+            <div className="apple-modal-well rounded-[16px] p-3.5">
               <div
                 className="flex items-center gap-1.5 text-xs font-medium mb-2"
                 style={{ color: 'var(--ink-2)' }}
@@ -411,20 +418,34 @@ export function AddEditModal({
                 {templatesForCategory.map((tpl) => {
                   const selected = name === tpl.name;
                   return (
-                    <button
+                    <span
                       key={tpl.id}
-                      type="button"
-                      onClick={() => applyTemplate(tpl)}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-[transform,background-color] duration-150 ease-out active:scale-[0.95]"
+                      className="inline-flex items-center rounded-full overflow-hidden"
                       style={{
                         backgroundColor: selected ? 'var(--cta-bg)' : 'var(--bg-surface)',
                         color: selected ? 'var(--cta-ink)' : 'var(--ink-1)',
                         boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
                       }}
                     >
-                      {tpl.isCustom ? '★ ' : ''}
-                      {tpl.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => applyTemplate(tpl)}
+                        className="pl-3 pr-3 py-1.5 text-xs font-medium cursor-pointer transition-transform duration-150 ease-out active:scale-[0.96]"
+                      >
+                        {tpl.isCustom ? '★ ' : ''}
+                        {tpl.name}
+                      </button>
+                      {tpl.isCustom && onDeleteCustomTemplate && (
+                        <button
+                          type="button"
+                          aria-label={`删除自定义模板 ${tpl.name}`}
+                          onClick={() => onDeleteCustomTemplate(tpl.id)}
+                          className="pr-2.5 pl-0.5 py-1.5 cursor-pointer opacity-70 hover:opacity-100"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
                   );
                 })}
               </div>
@@ -451,10 +472,7 @@ export function AddEditModal({
           </div>
 
           {/* Flexible Date Section: Direct Expiry OR Production Date + Shelf Life */}
-          <div
-            className="rounded-[16px] p-3.5 space-y-3"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
-          >
+          <div className="apple-modal-well rounded-[16px] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-medium" style={{ color: 'var(--ink-2)' }}>
                 到期日期设置
@@ -580,10 +598,7 @@ export function AddEditModal({
           </div>
 
           {/* Universal Cost & Recurring Cycle (Any Category!) */}
-          <div
-            className="rounded-[16px] p-3.5 space-y-3"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
-          >
+          <div className="apple-modal-well rounded-[16px] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <label
@@ -870,7 +885,8 @@ export function AddEditModal({
                 type="checkbox"
                 checked={saveAsTemplate}
                 onChange={(e) => setSaveAsTemplate(e.target.checked)}
-                className="w-4 h-4 accent-[#0071E3]"
+                className="w-4 h-4"
+                style={{ accentColor: 'var(--brand)' }}
               />
               <BookmarkPlus className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />
               同时存为「我的模板」，下次添加一键复用

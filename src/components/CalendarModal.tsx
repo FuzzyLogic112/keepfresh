@@ -28,14 +28,16 @@ export function CalendarModal({
     (item) => item.status === 'active' && (scope === 'all' || item.category === scope),
   );
 
-  const handleBatchExport = () => {
+  const handleBatchExport = async () => {
     if (activeItems.length === 0) return;
     const ics = buildIcsForItems(activeItems, { categoryMap });
     const stamp = new Date().toISOString().slice(0, 10);
     const suffix = scope === 'all' ? 'all' : scope;
-    downloadIcsFile(ics, `keepfresh-reminders-${suffix}-${stamp}.ics`);
-    onExportSuccess(activeItems.length);
-    onClose();
+    const res = await downloadIcsFile(ics, `keepfresh-reminders-${suffix}-${stamp}.ics`);
+    if (res.delivered) {
+      onExportSuccess(activeItems.length);
+      onClose();
+    }
   };
 
   return (
@@ -87,11 +89,8 @@ export function CalendarModal({
           </div>
 
           <div
-            className="rounded-[16px] p-4 space-y-2.5 text-xs leading-relaxed"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              color: 'var(--ink-2)',
-            }}
+            className="apple-modal-well rounded-[16px] p-4 space-y-2.5 text-xs leading-relaxed"
+            style={{ color: 'var(--ink-2)' }}
           >
             <div className="font-semibold" style={{ color: 'var(--ink-1)' }}>
               下载 `.ics` 文件后如何导入
@@ -119,7 +118,7 @@ export function CalendarModal({
             variant="primary"
             size="md"
             disabled={activeItems.length === 0}
-            onClick={handleBatchExport}
+            onClick={() => void handleBatchExport()}
             className="w-full h-11"
           >
             <Download className="w-4 h-4" />

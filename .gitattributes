@@ -3,5 +3,7 @@
 *.tsx linguist-detectable=true
 docs/** linguist-documentation
 public/** linguist-vendored
+android/** linguist-vendored
+src-tauri/** linguist-vendored
 *.html linguist-documentation
 *.css linguist-documentation

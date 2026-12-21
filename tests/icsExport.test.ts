@@ -95,4 +95,18 @@ describe('icsExport', () => {
     expect(ics).toContain('$12');
     expect(ics).toContain('#宠物');
   });
+
+  it('clamps late-night 23:45 remindTime to 23:59 and falls back when remindDaysBefore is empty', () => {
+    const lateItem: ReminderItem = {
+      ...sampleSub,
+      id: 'late-1',
+      remindTime: '23:45',
+      remindDaysBefore: [],
+    };
+    const ics = buildIcsForItem(lateItem, new Date('2026-12-21T08:00:00.000Z'));
+    expect(ics).toContain('DTSTART:20261226T234500\r\n');
+    expect(ics).toContain('DTEND:20261226T235900\r\n');
+    expect(ics).toContain('TRIGGER:-P3D\r\n');
+    expect(ics).toContain('TRIGGER:PT0M\r\n');
+  });
 });

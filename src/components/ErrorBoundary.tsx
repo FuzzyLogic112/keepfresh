@@ -44,19 +44,20 @@ export class ErrorBoundary extends Component<Props, State> {
             display: 'grid',
             placeItems: 'center',
             padding: '24px',
-            backgroundColor: '#F6F5F0',
-            color: '#18181B',
-            fontFamily: '"Microsoft YaHei UI", -apple-system, sans-serif',
+            backgroundColor: '#EBF1F8',
+            color: '#161B24',
+            fontFamily: '"PingFang SC", "Microsoft YaHei UI", -apple-system, sans-serif',
           }}
         >
           <div
             style={{
               maxWidth: '460px',
               width: '100%',
-              background: '#FFFFFF',
-              border: '1px solid #E4E1D7',
-              borderRadius: '16px',
+              background: 'rgba(255, 255, 255, 0.85)',
+              border: '1px solid rgba(15, 38, 72, 0.1)',
+              borderRadius: '20px',
               padding: '24px',
+              boxShadow: '0 18px 42px rgba(15, 38, 72, 0.1)',
             }}
           >
             <h1 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
@@ -87,9 +88,9 @@ export class ErrorBoundary extends Component<Props, State> {
               style={{
                 width: '100%',
                 padding: '10px 16px',
-                borderRadius: '10px',
+                borderRadius: '999px',
                 border: 'none',
-                background: '#0D6E6E',
+                background: '#0071E3',
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: 600,

@@ -1,0 +1,253 @@
+name: Build & Publish Multi-Platform Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify Tests & Web Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build production web assets
+        run: pnpm build
+
+  build-desktop:
+    name: Build Desktop (${{ matrix.label }})
+    needs: verify
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64 (.exe / .msi)
+            platform: windows-latest
+            args: ''
+            rust_targets: ''
+          - label: macOS Apple Silicon (.dmg)
+            platform: macos-latest
+            args: '--target aarch64-apple-darwin'
+            rust_targets: 'aarch64-apple-darwin'
+          - label: macOS Intel (.dmg)
+            platform: macos-latest
+            args: '--target x86_64-apple-darwin'
+            rust_targets: 'x86_64-apple-darwin'
+          - label: Linux x64 (.deb / .AppImage)
+            platform: ubuntu-22.04
+            args: ''
+            rust_targets: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install Linux WebKitGTK dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build & Publish Tauri v2 Installers
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NO_STRIP: true
+        with:
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: '保鲜防忘 · KeepFresh v__VERSION__'
+          releaseBody: |
+            ## 保鲜防忘 · KeepFresh 多端安装包（v__VERSION__）
+
+            零服务器、免登录、100% 本地隐私的家庭到期与周期续费防忘 App（6 套材质画风 + 冰雾磨砂玻璃质感 + 自定义分类 + 一键导出 `.ics` 系统原生日历闹钟）。
+
+            ### 各平台下载指引
+            - **Windows 电脑**：下载 `KeepFresh_*_x64-setup.exe`（推荐）或 `.msi` 双击安装
+            - **macOS（M1/M2/M3/M4 芯片）**：下载 `KeepFresh_*_aarch64.dmg`
+            - **macOS（Intel 芯片）**：下载 `KeepFresh_*_x64.dmg`
+            - **Linux 桌面**：下载 `.AppImage` 或 `.deb`
+            - **Android 手机**：下载 `KeepFresh-*-android.apk` 直接点击安装
+            - **iPhone / iPad / 免安装体验**：用 Safari 打开在线 PWA https://fuzzylogic112.github.io/keepfresh/ → 点「分享」→「添加到主屏幕」
+
+            > 说明：开源个人发布包暂未购买 Apple / Microsoft 商业代码签名证书；Windows SmartScreen 提示点「更多信息 → 仍要运行」，macOS 如提示无法验证开发者请在「系统设置 → 隐私与安全性」点「仍要打开」。Android 安装包已完成 v2/v3 签名可直接安装。
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  build-android:
+    name: Build Android (.apk)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup Java JDK 21 (Required by Capacitor 7)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies & build web assets
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Sync Capacitor Android project
+        run: pnpm exec cap sync android
+
+      - name: Build Android Release APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease
+
+      - name: Align & Sign Android APK (v2/v3)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          TAG_NAME="${GITHUB_REF_NAME#refs/tags/}"
+          if [[ ! "$TAG_NAME" =~ ^v ]]; then
+            TAG_NAME="v$(node -p "require('./package.json').version")"
+          fi
+          ALIGNED_APK="/tmp/keepfresh-aligned.apk"
+          SIGNED_APK="KeepFresh-${TAG_NAME}-android.apk"
+
+          "${BUILD_TOOLS_DIR}/zipalign" -f -v -p 4 "${UNSIGNED_APK}" "${ALIGNED_APK}"
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" ]]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > /tmp/release.jks
+            KS_PASS="${ANDROID_KEYSTORE_PASS}"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS}"
+            KEY_PASS="${ANDROID_KEY_PASS}"
+          else
+            KS_PASS="keepfresh-ci-release"
+            KEY_ALIAS="keepfresh"
+            KEY_PASS="keepfresh-ci-release"
+            keytool -genkeypair -v \
+              -keystore /tmp/release.jks \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias "${KEY_ALIAS}" \
+              -storepass "${KS_PASS}" \
+              -keypass "${KEY_PASS}" \
+              -dname "CN=KeepFresh, OU=OpenSource, O=FuzzyLogic112, C=CN"
+          fi
+
+          "${BUILD_TOOLS_DIR}/apksigner" sign \
+            --ks /tmp/release.jks \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "pass:${KS_PASS}" \
+            --key-pass "pass:${KEY_PASS}" \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${SIGNED_APK}" \
+            "${ALIGNED_APK}"
+
+          "${BUILD_TOOLS_DIR}/apksigner" verify --verbose "${SIGNED_APK}"
+          rm -f /tmp/release.jks "${ALIGNED_APK}"
+          ls -lh "${SIGNED_APK}"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: KeepFresh-*-android.apk
+          retention-days: 30
+
+  publish-android-asset:
+    name: Attach Android APK to GitHub Release
+    needs: [build-desktop, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download signed APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh KeepFresh-*-android.apk
+          gh release upload "${GITHUB_REF_NAME}" KeepFresh-*-android.apk --repo "${GITHUB_REPOSITORY}" --clobber

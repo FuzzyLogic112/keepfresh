@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
+  Copy,
   DatabaseBackup,
   Download,
   Palette,
@@ -10,7 +11,12 @@ import {
   Upload,
 } from 'lucide-react';
 import type { CategoryMeta, QuickTemplate, ReminderItem } from '../types/item';
-import { downloadJsonBackup, parseAndValidateBackup } from '../utils/storage';
+import {
+  createBackupPayload,
+  downloadJsonBackup,
+  parseAndValidateBackup,
+} from '../utils/storage';
+import { copyTextToClipboard, detectRuntimePlatform } from '../utils/fileDelivery';
 import { Button } from './ui/button';
 import { Dialog, DialogSheet } from './ui/dialog';
 
@@ -57,6 +63,24 @@ export function BackupModal({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const demoCount = items.filter((i) => i.isDemo).length;
+  const runtimePlatform = detectRuntimePlatform();
+
+  const handleExportJson = async () => {
+    const res = await downloadJsonBackup(items, customCategories, customTemplates);
+    if (res.delivered) {
+      setFeedback({ type: 'ok', text: `已导出完整备份（含 ${items.length} 条记录）` });
+    }
+  };
+
+  const handleCopyJson = async () => {
+    const payload = createBackupPayload(items, new Date(), customCategories, customTemplates);
+    const ok = await copyTextToClipboard(JSON.stringify(payload, null, 2));
+    setFeedback(
+      ok
+        ? { type: 'ok', text: `已复制完整备份 JSON（${items.length} 条记录）到剪贴板` }
+        : { type: 'err', text: '剪贴板写入被当前环境阻止，请直接使用「导出备份」按钮' },
+    );
+  };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -111,11 +135,8 @@ export function BackupModal({
           </div>
 
           {/* Export / Import */}
-          <div
-            className="rounded-[18px] p-4 space-y-3"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
-          >
-            <div className="flex items-center justify-between gap-3">
+          <div className="apple-modal-well rounded-[18px] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
                 <div className="text-sm font-semibold" style={{ color: 'var(--ink-1)' }}>
                   换机 / 防丢完整备份
@@ -124,17 +145,21 @@ export function BackupModal({
                   同时包含记录、自定义分类与我的模板（兼容旧版备份）
                 </div>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  downloadJsonBackup(items, customCategories, customTemplates);
-                  setFeedback({ type: 'ok', text: `已导出完整备份（含 ${items.length} 条记录）` });
-                }}
-              >
-                <Download className="w-3.5 h-3.5" />
-                导出备份
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCopyJson()}
+                  title="复制备份 JSON 到剪贴板"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  复制
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => void handleExportJson()}>
+                  <Download className="w-3.5 h-3.5" />
+                  导出备份
+                </Button>
+              </div>
             </div>
 
             <div
@@ -201,30 +226,29 @@ export function BackupModal({
             )}
           </div>
 
-          {/* Install as App */}
-          <div
-            className="rounded-[18px] p-4 space-y-2"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div
-                className="flex items-center gap-2 text-sm font-semibold"
-                style={{ color: 'var(--ink-1)' }}
-              >
-                <Smartphone className="w-4 h-4" style={{ color: 'var(--brand)' }} />
-                添加到桌面（离线单机 App）
+          {/* Install as App (Web/PWA only; hidden when already running inside native Tauri/Capacitor shell) */}
+          {runtimePlatform === 'web' && (
+            <div className="apple-modal-well rounded-[18px] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="flex items-center gap-2 text-sm font-semibold"
+                  style={{ color: 'var(--ink-1)' }}
+                >
+                  <Smartphone className="w-4 h-4" style={{ color: 'var(--brand)' }} />
+                  添加到桌面（离线单机 App）
+                </div>
+                {canInstallPwa && (
+                  <Button variant="primary" size="xs" onClick={onTriggerInstallPwa}>
+                    立即安装
+                  </Button>
+                )}
               </div>
-              {canInstallPwa && (
-                <Button variant="primary" size="xs" onClick={onTriggerInstallPwa}>
-                  立即安装
-                </Button>
-              )}
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-3)' }}>
+                iPhone 用 Safari 点底部「分享」→「添加到主屏幕」；安卓 Chrome 或电脑 Edge /
+                Chrome 点地址栏右侧「安装应用」，之后断网也能单机打开使用。
+              </p>
             </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-3)' }}>
-              iPhone 用 Safari 点底部「分享」→「添加到主屏幕」；安卓 Chrome 或电脑 Edge /
-              Chrome 点地址栏右侧「安装应用」，之后断网也能单机打开使用。
-            </p>
-          </div>
+          )}
 
           {/* Theme & Demo data controls */}
           <div className="grid grid-cols-2 gap-2.5">

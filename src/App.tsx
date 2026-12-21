@@ -104,8 +104,30 @@ function formatCalmDateHeader(isoDate: string): string {
   return `${m} 月 ${d} 日 · ${wd}`;
 }
 
+function useTodayString(): string {
+  const [todayStr, setTodayStr] = useState(() => getTodayString());
+
+  useEffect(() => {
+    const refresh = () => {
+      const latest = getTodayString();
+      setTodayStr((prev) => (prev === latest ? prev : latest));
+    };
+    const timer = window.setInterval(refresh, 10 * 60 * 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  return todayStr;
+}
+
 export default function App() {
-  const todayStr = getTodayString();
+  const todayStr = useTodayString();
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
 
   const [items, setItems] = useState<ReminderItem[]>([]);
@@ -347,13 +369,28 @@ export default function App() {
     toast.success(`已存为我的模板「${tpl.name}」`);
   };
 
-  const handleExportSingleIcs = (item: ReminderItem) => {
+  const handleDeleteCustomTemplate = (id: string) => {
+    const target = customTemplates.find((t) => t.id === id);
+    persistCustomTemplates((prev) => prev.filter((t) => t.id !== id));
+    if (target) {
+      toast(`已删除模板「${target.name}」`, {
+        action: {
+          label: '撤销',
+          onClick: () => persistCustomTemplates((prev) => [target, ...prev]),
+        },
+      });
+    }
+  };
+
+  const handleExportSingleIcs = async (item: ReminderItem) => {
     const ics = buildIcsForItem(item, new Date(), categoryMap);
     const safeSlug = item.name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 24) || 'reminder';
-    downloadIcsFile(ics, `keepfresh-${safeSlug}.ics`);
-    toast.success(`已导出「${item.name}」日历文件`, {
-      description: '点开下载的 .ics 即可写入系统原生闹钟提醒',
-    });
+    const res = await downloadIcsFile(ics, `keepfresh-${safeSlug}.ics`);
+    if (res.delivered) {
+      toast.success(`已导出「${item.name}」日历文件`, {
+        description: '点开导出的 .ics 即可写入系统原生闹钟提醒',
+      });
+    }
   };
 
   const handleRenewItem = (item: ReminderItem) => {
@@ -703,7 +740,7 @@ export default function App() {
 
           {/* Mobile Translucent Apple Top Bar */}
           <header
-            className="md:hidden sticky top-0 z-30 border-b px-4 py-3 flex items-center justify-between gap-2 apple-vibrancy"
+            className="md:hidden sticky top-0 z-30 border-b px-4 pb-3 safe-top flex items-center justify-between gap-2 apple-vibrancy"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1266,6 +1303,7 @@ export default function App() {
             customTemplates={customTemplates}
             onOpenCategoryManager={() => setCategoryModalOpen(true)}
             onSaveCustomTemplate={handleSaveCustomTemplate}
+            onDeleteCustomTemplate={handleDeleteCustomTemplate}
             onClose={() => {
               setAddModalOpen(false);
               setEditingItem(null);

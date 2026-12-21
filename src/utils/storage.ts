@@ -15,6 +15,11 @@ import {
   type ThemePresetId,
 } from '../data/themes';
 import { isValidDateString, isValidTimeString } from './dateCalc';
+import {
+  deliverTextFile,
+  sanitizeFilename,
+  type DeliverFileResult,
+} from './fileDelivery';
 
 const DB_NAME = 'keepfresh-db';
 const DB_VERSION = 1;
@@ -423,18 +428,14 @@ export function downloadJsonBackup(
   customCategories: CategoryMeta[] = [],
   customTemplates: QuickTemplate[] = [],
   filename?: string,
-): void {
+): Promise<DeliverFileResult> {
   const payload = createBackupPayload(items, new Date(), customCategories, customTemplates);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: 'application/json;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const stamp = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = filename ?? `keepfresh-backup-${stamp}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  const safeName = sanitizeFilename(filename ?? `keepfresh-backup-${stamp}.json`, '.json');
+  return deliverTextFile({
+    content: JSON.stringify(payload, null, 2),
+    filename: safeName,
+    mimeType: 'application/json;charset=utf-8',
+    shareTitle: '导出保鲜防忘完整备份 (.json)',
+  });
 }

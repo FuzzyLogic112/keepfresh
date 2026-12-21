@@ -5,6 +5,11 @@ import {
   type ReminderItem,
 } from '../types/item';
 import { formatMoney, getCycleLabel, isValidTimeString } from './dateCalc';
+import {
+  deliverTextFile,
+  sanitizeFilename,
+  type DeliverFileResult,
+} from './fileDelivery';
 
 const CRLF = '\r\n';
 const UTF8_ENCODER = new TextEncoder();
@@ -176,15 +181,15 @@ export function buildIcsForItem(
   return buildIcsForItems([item], { includeArchived: true, now, categoryMap });
 }
 
-export function downloadIcsFile(content: string, filename: string): void {
-  const safeName = filename.endsWith('.ics') ? filename : `${filename}.ics`;
-  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = safeName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+export function downloadIcsFile(
+  content: string,
+  filename: string,
+): Promise<DeliverFileResult> {
+  const safeName = sanitizeFilename(filename, '.ics');
+  return deliverTextFile({
+    content,
+    filename: safeName,
+    mimeType: 'text/calendar;charset=utf-8',
+    shareTitle: '导出系统日历提醒 (.ics)',
+  });
 }

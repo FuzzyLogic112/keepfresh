@@ -11,6 +11,8 @@
 
 **在线体验（电脑 / 手机浏览器打开即用）：https://fuzzylogic112.github.io/keepfresh/**
 
+**多端原生安装包下载（Windows `.exe`/`.msi` · macOS `.dmg` · Linux `.AppImage`/`.deb` · Android `.apk`）：https://github.com/FuzzyLogic112/keepfresh/releases/latest**
+
 ---
 
 ## 桌面端 & 手机端实机预览
@@ -33,17 +35,20 @@
 
 ---
 
-## 多端安装与使用
+## 多端安装包与使用
 
-打开在线地址 **https://fuzzylogic112.github.io/keepfresh/** 即可直接使用，也可零门槛安装成桌面图标离线运行：
+提供两种零门槛使用方式：**GitHub Releases 原生安装包**（桌面与安卓直接安装）与 **在线 PWA 离线版**（所有设备打开浏览器即用）：
 
-| 设备平台 | 安装成独立 App 方式 | 导入 `.ics` 提醒方式 |
+| 设备平台 | 方式一：原生安装包（[Releases 下载](https://github.com/FuzzyLogic112/keepfresh/releases/latest)） | 方式二：浏览器秒装 PWA（https://fuzzylogic112.github.io/keepfresh/） |
 | --- | --- | --- |
-| **iPhone / iPad** | 用 Safari 打开 → 点底部「分享」→「添加到主屏幕」 | 点卡片「写进日历」或底部「导日历」，Safari 直接弹窗一键加入 Apple 日历 |
-| **Android 手机** | 用 Chrome / Edge 打开 → 点菜单「安装应用 / 添加到主屏幕」 | 下载 `.ics` 后点击文件，选择用系统「日历」打开导入 |
-| **Windows / macOS** | 用 Chrome / Edge 打开 → 点地址栏右侧「安装」图标 | 双击下载的 `.ics` 文件即可导入系统日历 / Outlook 并同步至手机 |
+| **Windows 电脑** | 下载 `KeepFresh_*_x64-setup.exe`（或 `.msi`）双击安装，支持系统原生「另存为」导出 | Edge / Chrome 点地址栏右侧「安装应用」 |
+| **macOS 电脑** | Apple Silicon 下载 `*_aarch64.dmg`；Intel 下载 `*_x64.dmg` | Chrome / Edge 点地址栏右侧「安装应用」 |
+| **Linux 桌面** | 下载 `.AppImage` 或 `.deb` 安装 | Chrome / Chromium 点地址栏「安装」 |
+| **Android 手机** | 下载 `KeepFresh-*-android.apk` 直接点击安装，支持调用系统分享直接导入日历 | Chrome / Edge 点菜单「安装应用 / 添加到主屏幕」 |
+| **iPhone / iPad** | 推荐使用右侧 Safari PWA（免签名、永久有效） | Safari 点底部「分享」→「添加到主屏幕」，点「写进日历」直接唤起 Apple 日历 |
 
-> 首次打开会预载 5 条带「示例」标签的演示记录方便体验，点击页面顶部「一键清空示例」即可开始记录自己的真实事项。
+> 首次打开会预载 5 条带「示例」标签的演示记录方便体验，点击页面顶部「清空示例」即可开始记录自己的真实事项。
+> 开源个人构建包暂未购买 Apple / Microsoft 商业代码签名证书：Windows SmartScreen 提示点「更多信息 → 仍要运行」，macOS 请在「系统设置 → 隐私与安全性」点「仍要打开」。Android 安装包已完成 v2/v3 签名可直接安装。
 
 ---
 
@@ -75,9 +80,10 @@ pnpm build
 ```
 
 ### 已验证项
-- `pnpm test`：4 个测试文件 / **22 项核心逻辑单元测试全部通过**（含 6 套画风主题与 WCAG 对比度/旧版深色迁移、生产日期推算、多币种折算、自定义分类与 `.ics` 自定义响铃时刻、备份 v2/v1 兼容、时区伪装扩展免疫与严格隐私模式兜底）
-- `pnpm typecheck` & `pnpm build`：TypeScript 严格模式 0 报错，按需拆包 Recharts 趋势模块，生成完整 `manifest.webmanifest` 与离线 Service Worker（`sw.js`）
-- Playwright 多画风双端视口实测：桌面端（`1280×800`）覆盖冰瓷极简 / 侘寂青瓷 / 晨雾玫瑰 / 沙漠钛金 / 极夜松林、画风选择器弹窗、自定义强调色与恢复默认、趋势洞察，及手机端（`390×844`）浅/深画风切换与全链路交互，0 控制台报错、0 横向溢出
+- `pnpm test`：5 个测试文件 / **28 项核心逻辑单元测试全部通过**（含跨端文件导出与路径清洗、6 套画风主题与冰雾/瓷面持久化、WCAG 对比度、生产日期推算、多币种折算、自定义分类与 `.ics` 午夜边界/自定义响铃时刻、备份 v2/v1 兼容、时区伪装扩展免疫与严格隐私模式兜底）
+- `pnpm typecheck` & `pnpm build`：TypeScript 严格模式 0 报错，按需拆包 Recharts 趋势模块与 Tauri / Capacitor 原生桥接模块，生成完整 `manifest.webmanifest` 与离线 Service Worker（`sw.js`）
+- Playwright 三端视口全链路回归实测：桌面端（`1280×800`）、平板端（`768×1024`）、手机端（`390×844`）覆盖 6 套画风与冰雾/瓷面切换、自定义强调色、中途新建分类不丢失表单、自定义模板增删、批量 `.ics` 导出校验、备份 v2 导出并覆盖导入闭环、快捷键（`/`、`n`），0 控制台报错、0 横向溢出
+- GitHub Actions 多端自动构建发布：桌面端（Windows `.exe`/`.msi`、macOS Apple Silicon & Intel `.dmg`、Linux `.deb`/`.AppImage`）+ Android 签名 `.apk` 自动附加至 GitHub Releases
 
 ---
 
@@ -85,22 +91,29 @@ pnpm build
 
 ```text
 keepfresh/
-├── .github/workflows/deploy.yml  # 自动测试、构建并部署 GitHub Pages
+├── .github/workflows/
+│   ├── deploy.yml                # 自动测试、构建并部署 GitHub Pages (PWA)
+│   └── release.yml               # 打 tag 自动构建并发布 Win/Mac/Linux/Android 多端安装包
+├── src-tauri/                    # Tauri v2 桌面端外壳（Windows / macOS / Linux 原生另存为桥接）
+├── android/                      # Capacitor 7 安卓端工程（原生文件分享与日历唤起）
+├── capacitor.config.ts           # Capacitor 7 配置
 ├── public/                       # PWA 图标（SVG + 180/192/512 PNG）
 ├── docs/
 │   └── preview.png               # 桌面 + 手机双端展示图（右下角标注编程语言）
 ├── src/
-│   ├── types/item.ts             # 领域类型与四类场景定义
+│   ├── types/item.ts             # 领域类型与内置/自定义分类定义
 │   ├── data/templates.ts         # 24 个中文高频日常模板与首次演示样本
-│   ├── data/themes.ts            # 6 套材质画风预设、自定义强调色与 WCAG 对比度引擎
+│   ├── data/themes.ts            # 6 套材质画风预设、冰雾/瓷面质感与 WCAG 对比度引擎
 │   ├── utils/dateCalc.ts         # 无时区偏差日期计算、月底顺延与月均花销汇总
 │   ├── utils/icsExport.ts        # RFC 5545 标准 .ics 日历生成与 75 字节折行
+│   ├── utils/fileDelivery.ts     # 跨平台文件导出层（Web Blob / Tauri 原生保存 / Capacitor 原生分享）
+│   ├── utils/nativeBridge.ts     # 按需动态加载的 Tauri / Capacitor 原生插件桥接
 │   ├── utils/storage.ts          # IndexedDB 离线存储、画风持久化与严格 JSON 备份校验
-│   ├── components/               # 精密倒计时卡片、画风主题弹窗、自定义分类、日历导出与备份抽屉
+│   ├── components/               # 精密倒计时卡片、画风弹窗、自定义分类、日历导出与备份抽屉
 │   ├── App.tsx                   # 桌面毛玻璃侧边栏 + 手机底部 Tab 栏自适应主壳
 │   ├── main.tsx
-│   └── index.css                 # 6 套物理材质画风令牌、工作室环境光与多层高光阴影
-├── tests/                        # Vitest 单元测试
+│   └── index.css                 # 6 套物理材质画风令牌、多层冰雾光场与光学毛玻璃样式
+├── tests/                        # Vitest 单元测试（5 个测试文件 / 28 项测试）
 ├── .gitattributes                # 确保 GitHub 右侧 Languages 准确主显 TypeScript
 ├── LICENSE                       # MIT License
 └── README.md
@@ -110,7 +123,7 @@ keepfresh/
 
 ## 开源致谢
 
-本项目采用全开源组件拼装：React、TypeScript、Vite、Tailwind CSS、Radix UI、shadcn/ui 设计原语、Lucide Icons、Motion、Sonner、Recharts、dnd-kit、`vite-plugin-pwa`、Vitest；界面与交互工程参考了 UI UX Pro Max、Taste Skill、Impeccable 与 Emil Kowalski 设计工程指南。
+本项目采用全开源组件拼装：React、TypeScript、Vite、Tailwind CSS、Radix UI、shadcn/ui 设计原语、Lucide Icons、Motion、Sonner、Recharts、dnd-kit、`vite-plugin-pwa`、Vitest、Tauri v2（桌面端打包与原生文件对话框）、Capacitor 7（Android 端打包与原生分享）；界面与交互工程参考了 UI UX Pro Max、Taste Skill、Impeccable 与 Emil Kowalski 设计工程指南。
 
 ## License
 

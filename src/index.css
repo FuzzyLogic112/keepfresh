@@ -465,8 +465,17 @@ body {
   scrollbar-width: none;
 }
 
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.apple-modal-well {
+  background-color: var(--bg-tint);
+  border: 0.5px solid var(--border-subtle);
 }
 
 /* ==========================================================================
