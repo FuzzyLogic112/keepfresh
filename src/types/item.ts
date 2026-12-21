@@ -25,6 +25,8 @@ export interface ReminderItem {
   autoRenew?: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Optional manual display order persisted for drag-and-drop sorting. */
+  sortOrder?: number;
   isDemo?: boolean;
 }
 

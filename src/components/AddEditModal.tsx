@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Sparkles, Trash2, X } from 'lucide-react';
+import { Sparkles, Trash2 } from 'lucide-react';
 import {
   CATEGORY_LIST,
   CATEGORY_MAP,
@@ -11,6 +11,9 @@ import {
 import { QUICK_TEMPLATES } from '../data/templates';
 import { addDays, getTodayString, isValidDateString } from '../utils/dateCalc';
 import { CategoryIcon } from './CategoryIcon';
+import { Button } from './ui/button';
+import { Dialog, DialogSheet } from './ui/dialog';
+import { Switch } from './ui/switch';
 
 interface AddEditModalProps {
   open: boolean;
@@ -98,8 +101,6 @@ export function AddEditModal({
     }
   }, [open, editingItem, defaultCategory, today]);
 
-  if (!open) return null;
-
   const templatesForCategory = QUICK_TEMPLATES.filter((t) => t.category === category);
 
   const applyTemplate = (tpl: QuickTemplate) => {
@@ -142,11 +143,11 @@ export function AddEditModal({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('请先填写名称（也可以直接点击上方常用模板）。');
+      setError('请先填写名称，或直接点选上方常用模板');
       return;
     }
     if (!isValidDateString(expiryDate)) {
-      setError('请选择有效的到期日期。');
+      setError('请选择有效的到期日期');
       return;
     }
 
@@ -154,7 +155,7 @@ export function AddEditModal({
     if (category === 'subscription' && priceStr.trim() !== '') {
       const num = Number(priceStr);
       if (!Number.isFinite(num) || num < 0) {
-        setError('费用请填写 0 或正数金额。');
+        setError('费用请填写 0 或正数金额');
         return;
       }
       parsedPrice = Math.round(num * 100) / 100;
@@ -164,7 +165,7 @@ export function AddEditModal({
     if (category === 'subscription' && cycle === 'custom') {
       const days = Math.trunc(Number(customCycleDaysStr));
       if (!Number.isFinite(days) || days < 1) {
-        setError('自定义周期天数需大于等于 1。');
+        setError('自定义周期天数需大于等于 1');
         return;
       }
       parsedCustomDays = days;
@@ -182,10 +183,12 @@ export function AddEditModal({
       spanDays,
       price: category === 'subscription' ? parsedPrice : undefined,
       cycle: category === 'subscription' ? cycle : undefined,
-      customCycleDays: category === 'subscription' && cycle === 'custom' ? parsedCustomDays : undefined,
+      customCycleDays:
+        category === 'subscription' && cycle === 'custom' ? parsedCustomDays : undefined,
       autoRenew: category === 'subscription' ? autoRenew : undefined,
       createdAt: editingItem?.createdAt ?? nowIso,
       updatedAt: nowIso,
+      sortOrder: editingItem?.sortOrder,
       isDemo: false,
     };
 
@@ -194,50 +197,19 @@ export function AddEditModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={editingItem ? '编辑到期提醒' : '新增到期提醒'}
-      onClick={onClose}
-    >
-      <div
-        className="w-full sm:max-w-xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl border flex flex-col overflow-hidden"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-        }}
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogSheet
+        title={editingItem ? '编辑提醒事项' : '记一条新提醒'}
+        description={
+          editingItem
+            ? '修改后自动保存在本机离线库'
+            : '点常用模板 3 秒填好，或直接自定义填写'
+        }
       >
-        {/* Header */}
-        <div
-          className="px-5 py-4 border-b flex items-center justify-between shrink-0"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <div>
-            <h2 className="text-base font-bold" style={{ color: 'var(--ink-1)' }}>
-              {editingItem ? '编辑提醒事项' : '记一条新提醒'}
-            </h2>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--ink-3)' }}>
-              {editingItem ? '修改后将自动保存在本机离线库' : '点常用模板 3 秒填好，或直接自定义填写'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭弹窗"
-            className="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-tint)', color: 'var(--ink-2)' }}
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Scrollable body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto px-5 py-4 space-y-4">
           {/* Category Selector */}
           <div>
-            <label className="block text-xs font-semibold mb-2" style={{ color: 'var(--ink-2)' }}>
+            <label className="block text-xs font-medium mb-2" style={{ color: 'var(--ink-2)' }}>
               选择分类
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -248,7 +220,7 @@ export function AddEditModal({
                     key={cat.id}
                     type="button"
                     onClick={() => handleCategorySwitch(cat.id)}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium border cursor-pointer transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97]"
                     style={{
                       backgroundColor: active ? 'var(--brand-soft)' : 'var(--bg-canvas)',
                       borderColor: active ? 'var(--brand)' : 'var(--border-subtle)',
@@ -263,7 +235,7 @@ export function AddEditModal({
             </div>
           </div>
 
-          {/* Quick Templates (only when adding) */}
+          {/* Quick Templates (add mode) */}
           {!editingItem && (
             <div
               className="rounded-xl p-3 border"
@@ -273,30 +245,31 @@ export function AddEditModal({
               }}
             >
               <div
-                className="flex items-center gap-1.5 text-xs font-semibold mb-2"
+                className="flex items-center gap-1.5 text-xs font-medium mb-2"
                 style={{ color: 'var(--ink-2)' }}
               >
                 <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />
                 一键套用「{CATEGORY_MAP[category].label}」常用模板
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {templatesForCategory.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => applyTemplate(tpl)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor:
-                        name === tpl.name ? 'var(--brand-soft)' : 'var(--bg-surface)',
-                      borderColor:
-                        name === tpl.name ? 'var(--brand)' : 'var(--border-subtle)',
-                      color: name === tpl.name ? 'var(--brand-ink)' : 'var(--ink-1)',
-                    }}
-                  >
-                    {tpl.name}
-                  </button>
-                ))}
+                {templatesForCategory.map((tpl) => {
+                  const selected = name === tpl.name;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97]"
+                      style={{
+                        backgroundColor: selected ? 'var(--brand-soft)' : 'var(--bg-surface)',
+                        borderColor: selected ? 'var(--brand)' : 'var(--border-subtle)',
+                        color: selected ? 'var(--brand-ink)' : 'var(--ink-1)',
+                      }}
+                    >
+                      {tpl.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -305,7 +278,7 @@ export function AddEditModal({
           <div>
             <label
               htmlFor="kf-name"
-              className="block text-xs font-semibold mb-1.5"
+              className="block text-xs font-medium mb-1.5"
               style={{ color: 'var(--ink-2)' }}
             >
               名称
@@ -316,7 +289,7 @@ export function AddEditModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：布洛芬缓释胶囊 / Claude Pro / 鲜牛奶"
-              className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-subtle)',
@@ -329,7 +302,7 @@ export function AddEditModal({
           <div>
             <label
               htmlFor="kf-date"
-              className="block text-xs font-semibold mb-1.5"
+              className="block text-xs font-medium mb-1.5"
               style={{ color: 'var(--ink-2)' }}
             >
               到期 / 扣费日期
@@ -339,7 +312,7 @@ export function AddEditModal({
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border text-sm tabular-nums outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm tabular-nums"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-subtle)',
@@ -355,7 +328,7 @@ export function AddEditModal({
                     setExpiryDate(addDays(today, preset.days));
                     setSpanDays(preset.days);
                   }}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
@@ -381,7 +354,7 @@ export function AddEditModal({
                 <div>
                   <label
                     htmlFor="kf-price"
-                    className="block text-xs font-semibold mb-1"
+                    className="block text-xs font-medium mb-1"
                     style={{ color: 'var(--ink-2)' }}
                   >
                     费用（元，选填）
@@ -394,7 +367,7 @@ export function AddEditModal({
                     value={priceStr}
                     onChange={(e) => setPriceStr(e.target.value)}
                     placeholder="如 25"
-                    className="w-full px-3 py-2 rounded-xl border text-sm tabular-nums outline-none"
+                    className="w-full px-3 py-2 rounded-xl border text-sm tabular-nums"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
@@ -405,7 +378,7 @@ export function AddEditModal({
                 <div>
                   <label
                     htmlFor="kf-cycle"
-                    className="block text-xs font-semibold mb-1"
+                    className="block text-xs font-medium mb-1"
                     style={{ color: 'var(--ink-2)' }}
                   >
                     续费周期
@@ -414,7 +387,7 @@ export function AddEditModal({
                     id="kf-cycle"
                     value={cycle}
                     onChange={(e) => setCycle(e.target.value as BillingCycle)}
-                    className="w-full px-3 py-2 rounded-xl border text-sm outline-none"
+                    className="w-full px-3 py-2 rounded-xl border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
@@ -433,7 +406,7 @@ export function AddEditModal({
                 <div>
                   <label
                     htmlFor="kf-custom-days"
-                    className="block text-xs font-semibold mb-1"
+                    className="block text-xs font-medium mb-1"
                     style={{ color: 'var(--ink-2)' }}
                   >
                     自定义周期天数
@@ -444,7 +417,7 @@ export function AddEditModal({
                     min="1"
                     value={customCycleDaysStr}
                     onChange={(e) => setCustomCycleDaysStr(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border text-sm tabular-nums outline-none"
+                    className="w-full px-3 py-2 rounded-xl border text-sm tabular-nums"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
@@ -454,28 +427,32 @@ export function AddEditModal({
                 </div>
               )}
 
-              <label className="flex items-center justify-between gap-3 cursor-pointer pt-1">
+              <div className="flex items-center justify-between gap-3 pt-1">
                 <div>
-                  <span className="text-xs font-semibold block" style={{ color: 'var(--ink-1)' }}>
+                  <label
+                    htmlFor="kf-autorenew"
+                    className="text-xs font-medium block cursor-pointer"
+                    style={{ color: 'var(--ink-1)' }}
+                  >
                     已开启自动扣费（重点提醒退订）
-                  </span>
+                  </label>
                   <span className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
-                    开启后会在列表和导出的手机日历中重点标注「自动扣费」
+                    在卡片与导出的系统日历中重点标出「自动扣费」
                   </span>
                 </div>
-                <input
-                  type="checkbox"
+                <Switch
+                  id="kf-autorenew"
                   checked={autoRenew}
-                  onChange={(e) => setAutoRenew(e.target.checked)}
-                  className="w-4 h-4 accent-[#0D6E6E]"
+                  onCheckedChange={setAutoRenew}
+                  ariaLabel="已开启自动扣费"
                 />
-              </label>
+              </div>
             </div>
           )}
 
           {/* Calendar alarm timing */}
           <div>
-            <span className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ink-2)' }}>
+            <span className="block text-xs font-medium mb-1.5" style={{ color: 'var(--ink-2)' }}>
               导出日历时的提前闹钟（可多选）
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -486,7 +463,7 @@ export function AddEditModal({
                     key={opt.days}
                     type="button"
                     onClick={() => toggleRemindDay(opt.days)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97]"
                     style={{
                       backgroundColor: selected ? 'var(--brand-soft)' : 'var(--bg-canvas)',
                       borderColor: selected ? 'var(--brand)' : 'var(--border-subtle)',
@@ -504,7 +481,7 @@ export function AddEditModal({
           <div>
             <label
               htmlFor="kf-notes"
-              className="block text-xs font-semibold mb-1.5"
+              className="block text-xs font-medium mb-1.5"
               style={{ color: 'var(--ink-2)' }}
             >
               备注 / 存放位置 / 退订入口（选填）
@@ -515,7 +492,7 @@ export function AddEditModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="例如：客厅药箱第二层，或微信支付 → 扣费服务取消"
-              className="w-full px-3.5 py-2 rounded-xl border text-sm outline-none resize-none"
+              className="w-full px-3.5 py-2 rounded-xl border text-sm resize-none"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-subtle)',
@@ -541,65 +518,38 @@ export function AddEditModal({
           <div className="pt-2 pb-2 flex items-center justify-between gap-2 safe-bottom">
             {editingItem && onDelete ? (
               confirmDelete ? (
-                <button
-                  type="button"
+                <Button
+                  variant="dangerSolid"
+                  size="sm"
                   onClick={() => {
                     onDelete(editingItem);
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--danger-bar)',
-                    borderColor: 'var(--danger-bar)',
-                    color: '#ffffff',
-                  }}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   确认删除
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium border cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--danger-bg)',
-                    borderColor: 'var(--danger-border)',
-                    color: 'var(--danger-ink)',
-                  }}
-                >
+                <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
                   <Trash2 className="w-3.5 h-3.5" />
                   删除此项
-                </button>
+                </Button>
               )
             ) : (
               <span />
             )}
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--ink-2)',
-                }}
-              >
+              <Button variant="secondary" size="md" onClick={onClose}>
                 取消
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer text-white"
-                style={{ backgroundColor: 'var(--brand)', color: 'var(--bg-surface)' }}
-              >
+              </Button>
+              <Button type="submit" variant="primary" size="md">
                 {editingItem ? '保存修改' : '保存到列表'}
-              </button>
+              </Button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogSheet>
+    </Dialog>
   );
 }
