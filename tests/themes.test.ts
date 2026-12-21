@@ -67,28 +67,30 @@ describe('curated aesthetic themes and accent contrast', () => {
       value: mem,
     });
 
-    // Fresh state defaults to apple-frost
-    expect(loadThemePreference()).toEqual({ preset: 'apple-frost' });
+    // Fresh state defaults to apple-frost + ice-mist frosted glass
+    expect(loadThemePreference()).toEqual({ preset: 'apple-frost', surface: 'ice-mist' });
 
-    // Legacy v1 dark setting migrates to apple-obsidian
+    // Legacy v1 dark setting migrates to apple-obsidian + ice-mist
     mem.setItem('keepfresh:theme:v1', 'dark');
-    expect(loadThemePreference()).toEqual({ preset: 'apple-obsidian' });
+    expect(loadThemePreference()).toEqual({ preset: 'apple-obsidian', surface: 'ice-mist' });
 
-    // Saving v2 preference with custom accent round-trips cleanly
-    saveThemePreference({ preset: 'kyoto-matcha', customAccent: '#BF3E5B' });
+    // Saving v2 preference with custom accent + ceramic surface round-trips cleanly
+    saveThemePreference({ preset: 'kyoto-matcha', customAccent: '#BF3E5B', surface: 'ceramic' });
     expect(loadThemePreference()).toEqual({
       preset: 'kyoto-matcha',
       customAccent: '#BF3E5B',
+      surface: 'ceramic',
     });
 
-    // Invalid preset or invalid hex falls back safely
+    // Invalid preset or invalid hex falls back safely to default ice-mist
     mem.setItem(
       'keepfresh:theme-pref:v2',
-      JSON.stringify({ preset: 'unknown-style', customAccent: 'red' }),
+      JSON.stringify({ preset: 'unknown-style', customAccent: 'red', surface: 'broken' }),
     );
     expect(loadThemePreference()).toEqual({
       preset: 'apple-frost',
       customAccent: undefined,
+      surface: 'ice-mist',
     });
   });
 
@@ -99,7 +101,7 @@ describe('curated aesthetic themes and accent contrast', () => {
         throw new Error('SecurityError: blocked');
       },
     });
-    expect(loadThemePreference()).toEqual({ preset: 'apple-frost' });
+    expect(loadThemePreference()).toEqual({ preset: 'apple-frost', surface: 'ice-mist' });
     expect(() => saveThemePreference({ preset: 'titanium-amber' })).not.toThrow();
   });
 });

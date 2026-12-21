@@ -1,271 +1,407 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   1. 经典冰瓷白 · Apple Frost (Default Light)
+   1. 经典冰瓷极简 · Apple Glacier Ice-Mist (Default Light)
    ========================================================================== */
 :root,
 [data-preset="apple-frost"] {
-  --bg-canvas: #f5f5f7;
+  --bg-canvas: #ebf1f8;
+  --bg-canvas-ceramic: #f5f5f7;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-vibrancy: rgba(246, 246, 249, 0.78);
-  --bg-tint: rgba(118, 118, 128, 0.085);
-  --bg-hover: rgba(118, 118, 128, 0.145);
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-strong: rgba(0, 0, 0, 0.13);
+  --bg-vibrancy: rgba(242, 247, 253, 0.66);
+  --bg-vibrancy-ceramic: rgba(246, 246, 249, 0.8);
+  --bg-tint: rgba(98, 114, 136, 0.095);
+  --bg-hover: rgba(98, 114, 136, 0.16);
+  --border-subtle: rgba(15, 35, 65, 0.075);
+  --border-strong: rgba(15, 35, 65, 0.15);
 
-  --ink-1: #1d1d1f;
-  --ink-2: #515154;
-  --ink-3: #86868b;
+  --ink-1: #161b24;
+  --ink-2: #485364;
+  --ink-3: #788496;
 
   --brand: #0071e3;
   --brand-hover: #0077ed;
-  --brand-soft: rgba(0, 113, 227, 0.1);
-  --brand-soft-hover: rgba(0, 113, 227, 0.16);
-  --brand-ink: #0066cc;
+  --brand-soft: rgba(0, 113, 227, 0.11);
+  --brand-soft-hover: rgba(0, 113, 227, 0.18);
+  --brand-ink: #005ec4;
 
   --cta-bg: #0071e3;
   --cta-hover: #0077ed;
   --cta-ink: #ffffff;
 
-  --ambient-glow-1: rgba(0, 113, 227, 0.055);
-  --ambient-glow-2: rgba(52, 199, 89, 0.04);
+  /* Sculpted Multi-Zone Ice-Mist Atmospheric Field */
+  --mist-1: rgba(124, 194, 255, 0.34);
+  --mist-2: rgba(156, 232, 246, 0.31);
+  --mist-3: rgba(198, 208, 255, 0.24);
+  --mist-base: linear-gradient(142deg, #f3f8fe 0%, #e9f1f9 48%, #edf5f7 100%);
 
-  --danger-bg: rgba(255, 59, 48, 0.09);
-  --danger-border: rgba(255, 59, 48, 0.22);
-  --danger-ink: #d70015;
+  /* Translucent Optical Ice-Glass Tokens */
+  --glass-card: rgba(255, 255, 255, 0.63);
+  --glass-card-hover: rgba(255, 255, 255, 0.78);
+  --glass-modal: rgba(250, 253, 255, 0.8);
+  --glass-pill: rgba(255, 255, 255, 0.56);
+  --glass-border-outer: rgba(15, 38, 72, 0.085);
+  --glass-border-hover: rgba(15, 38, 72, 0.16);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.15) 44%,
+    rgba(218, 236, 255, 0.28) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(116, 146, 186, 0.14);
+  --frost-grain-opacity: 0.032;
+
+  --danger-bg: rgba(255, 59, 48, 0.1);
+  --danger-border: rgba(255, 59, 48, 0.24);
+  --danger-ink: #cf081b;
   --danger-bar: #ff3b30;
 
-  --warn-bg: rgba(255, 149, 0, 0.11);
-  --warn-border: rgba(255, 149, 0, 0.26);
-  --warn-ink: #b25000;
+  --warn-bg: rgba(255, 149, 0, 0.12);
+  --warn-border: rgba(255, 149, 0, 0.28);
+  --warn-ink: #ad4d00;
   --warn-bar: #ff9500;
 
-  --ok-bg: rgba(52, 199, 89, 0.11);
-  --ok-border: rgba(52, 199, 89, 0.24);
-  --ok-ink: #1e8738;
+  --ok-bg: rgba(52, 199, 89, 0.12);
+  --ok-border: rgba(52, 199, 89, 0.26);
+  --ok-ink: #1b8136;
   --ok-bar: #34c759;
 
-  --muted-bg: rgba(118, 118, 128, 0.1);
-  --muted-border: rgba(118, 118, 128, 0.16);
-  --muted-ink: #6e6e73;
+  --muted-bg: rgba(112, 126, 146, 0.12);
+  --muted-border: rgba(112, 126, 146, 0.18);
+  --muted-ink: #647082;
 
-  --switch-off: #e5e5ea;
+  --switch-off: rgba(132, 146, 166, 0.28);
   --switch-on: #34c759;
 
   --shadow-card:
-    0 0.5px 1px rgba(0, 0, 0, 0.03),
-    0 4px 12px -2px rgba(0, 0, 0, 0.035),
-    0 14px 30px -10px rgba(0, 0, 0, 0.05);
+    0 1px 2px rgba(15, 36, 68, 0.045),
+    0 8px 22px -6px rgba(15, 42, 82, 0.075),
+    0 20px 44px -16px rgba(15, 48, 92, 0.09);
   --shadow-card-hover:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 24px -4px rgba(0, 0, 0, 0.065),
-    0 20px 42px -12px rgba(0, 0, 0, 0.08);
+    0 2px 4px rgba(15, 36, 68, 0.055),
+    0 14px 30px -6px rgba(15, 42, 82, 0.11),
+    0 26px 52px -16px rgba(15, 48, 92, 0.13);
   --shadow-modal:
-    0 32px 76px rgba(0, 0, 0, 0.18),
-    0 2px 12px rgba(0, 0, 0, 0.06);
-  --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0.5px 1px rgba(0, 0, 0, 0.05);
-  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 34px 82px rgba(12, 30, 58, 0.22),
+    0 4px 16px rgba(12, 30, 58, 0.08);
+  --shadow-pill:
+    0 1px 3px rgba(15, 36, 68, 0.1),
+    0 0.5px 1px rgba(15, 36, 68, 0.05);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
 }
 
 /* ==========================================================================
-   2. 侘寂青瓷 · Kyoto Matcha & Linen (Light)
+   2. 侘寂青瓷 · Kyoto Celadon Mountain Mist (Light)
    ========================================================================== */
 [data-preset="kyoto-matcha"] {
-  --bg-canvas: #f3f1ea;
+  --bg-canvas: #ebeae1;
+  --bg-canvas-ceramic: #f3f1ea;
   --bg-surface: #fcfbf7;
   --bg-elevated: #fdfcf9;
-  --bg-vibrancy: rgba(239, 236, 227, 0.8);
-  --bg-tint: rgba(88, 82, 68, 0.08);
-  --bg-hover: rgba(88, 82, 68, 0.14);
-  --border-subtle: rgba(46, 42, 33, 0.075);
-  --border-strong: rgba(46, 42, 33, 0.15);
+  --bg-vibrancy: rgba(242, 240, 232, 0.66);
+  --bg-vibrancy-ceramic: rgba(239, 236, 227, 0.8);
+  --bg-tint: rgba(84, 78, 64, 0.085);
+  --bg-hover: rgba(84, 78, 64, 0.15);
+  --border-subtle: rgba(46, 42, 33, 0.08);
+  --border-strong: rgba(46, 42, 33, 0.16);
 
-  --ink-1: #22201b;
-  --ink-2: #575248;
-  --ink-3: #878175;
+  --ink-1: #201e19;
+  --ink-2: #544f45;
+  --ink-3: #837d71;
 
   --brand: #2b6e5c;
   --brand-hover: #235c4d;
-  --brand-soft: rgba(43, 110, 92, 0.11);
-  --brand-soft-hover: rgba(43, 110, 92, 0.17);
-  --brand-ink: #1f5a4a;
+  --brand-soft: rgba(43, 110, 92, 0.115);
+  --brand-soft-hover: rgba(43, 110, 92, 0.18);
+  --brand-ink: #1e5748;
 
   --cta-bg: #2b6e5c;
   --cta-hover: #235c4d;
   --cta-ink: #ffffff;
 
-  --ambient-glow-1: rgba(43, 110, 92, 0.07);
-  --ambient-glow-2: rgba(196, 152, 74, 0.055);
-  --switch-off: #dfdace;
+  --mist-1: rgba(122, 192, 174, 0.31);
+  --mist-2: rgba(226, 202, 148, 0.27);
+  --mist-3: rgba(176, 214, 210, 0.25);
+  --mist-base: linear-gradient(142deg, #f4f3ea 0%, #eae9de 50%, #ecf0ea 100%);
+
+  --glass-card: rgba(253, 252, 248, 0.64);
+  --glass-card-hover: rgba(254, 253, 250, 0.8);
+  --glass-modal: rgba(252, 251, 247, 0.82);
+  --glass-pill: rgba(255, 254, 249, 0.56);
+  --glass-border-outer: rgba(44, 48, 40, 0.09);
+  --glass-border-hover: rgba(44, 48, 40, 0.16);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(255, 255, 255, 0.14) 45%,
+    rgba(218, 236, 228, 0.26) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(90, 92, 78, 0.11);
+
+  --switch-off: rgba(126, 120, 104, 0.28);
   --switch-on: #2b6e5c;
 }
 
 /* ==========================================================================
-   3. 晨雾玫瑰 · Champagne Rose & Alabaster (Light)
+   3. 晨雾玫瑰 · Champagne Rose Quartz Mist (Light)
    ========================================================================== */
 [data-preset="champagne-rose"] {
-  --bg-canvas: #f8f3f2;
+  --bg-canvas: #f3ebeb;
+  --bg-canvas-ceramic: #f8f3f2;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-vibrancy: rgba(245, 238, 236, 0.8);
-  --bg-tint: rgba(120, 78, 86, 0.075);
-  --bg-hover: rgba(120, 78, 86, 0.13);
-  --border-subtle: rgba(65, 38, 45, 0.07);
-  --border-strong: rgba(65, 38, 45, 0.14);
+  --bg-vibrancy: rgba(248, 240, 241, 0.66);
+  --bg-vibrancy-ceramic: rgba(245, 238, 236, 0.8);
+  --bg-tint: rgba(116, 74, 84, 0.085);
+  --bg-hover: rgba(116, 74, 84, 0.145);
+  --border-subtle: rgba(65, 38, 45, 0.075);
+  --border-strong: rgba(65, 38, 45, 0.15);
 
-  --ink-1: #271d20;
-  --ink-2: #625156;
-  --ink-3: #928086;
+  --ink-1: #261c1f;
+  --ink-2: #5f4e54;
+  --ink-3: #8d7b82;
 
   --brand: #bf3e5b;
   --brand-hover: #aa324d;
-  --brand-soft: rgba(191, 62, 91, 0.1);
-  --brand-soft-hover: rgba(191, 62, 91, 0.16);
-  --brand-ink: #a4304b;
+  --brand-soft: rgba(191, 62, 91, 0.11);
+  --brand-soft-hover: rgba(191, 62, 91, 0.175);
+  --brand-ink: #a22d48;
 
   --cta-bg: #bf3e5b;
   --cta-hover: #aa324d;
   --cta-ink: #ffffff;
 
-  --ambient-glow-1: rgba(191, 62, 91, 0.065);
-  --ambient-glow-2: rgba(226, 168, 128, 0.06);
-  --switch-off: #e8dedd;
+  --mist-1: rgba(242, 174, 194, 0.31);
+  --mist-2: rgba(246, 208, 184, 0.28);
+  --mist-3: rgba(218, 206, 246, 0.24);
+  --mist-base: linear-gradient(142deg, #faf4f4 0%, #f3e9eb 50%, #f5eef4 100%);
+
+  --glass-card: rgba(255, 253, 253, 0.64);
+  --glass-card-hover: rgba(255, 255, 255, 0.8);
+  --glass-modal: rgba(255, 252, 253, 0.82);
+  --glass-pill: rgba(255, 255, 255, 0.56);
+  --glass-border-outer: rgba(74, 42, 52, 0.085);
+  --glass-border-hover: rgba(74, 42, 52, 0.16);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.15) 45%,
+    rgba(252, 226, 236, 0.27) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(124, 78, 92, 0.11);
+
+  --switch-off: rgba(140, 102, 112, 0.28);
   --switch-on: #bf3e5b;
 }
 
 /* ==========================================================================
-   4. 曜石深空 · Apple OLED Obsidian (Dark)
+   4. 曜石深空 · Smoked Obsidian Arctic Frost (Dark)
    ========================================================================== */
 [data-theme="dark"],
 [data-preset="apple-obsidian"] {
-  --bg-canvas: #070709;
-  --bg-surface: #161619;
-  --bg-elevated: #1e1e22;
-  --bg-vibrancy: rgba(20, 20, 23, 0.8);
-  --bg-tint: rgba(142, 142, 152, 0.18);
-  --bg-hover: rgba(142, 142, 152, 0.28);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --bg-canvas: #060910;
+  --bg-canvas-ceramic: #070709;
+  --bg-surface: #151820;
+  --bg-elevated: #1c202a;
+  --bg-vibrancy: rgba(14, 18, 27, 0.68);
+  --bg-vibrancy-ceramic: rgba(20, 20, 23, 0.82);
+  --bg-tint: rgba(154, 174, 206, 0.16);
+  --bg-hover: rgba(154, 174, 206, 0.25);
+  --border-subtle: rgba(212, 230, 255, 0.1);
+  --border-strong: rgba(212, 230, 255, 0.2);
 
-  --ink-1: #f5f5f7;
-  --ink-2: #aeaeb2;
-  --ink-3: #86868b;
+  --ink-1: #f4f7fc;
+  --ink-2: #b4bfd1;
+  --ink-3: #8491a6;
 
   --brand: #0a84ff;
   --brand-hover: #389bff;
   --brand-soft: rgba(10, 132, 255, 0.18);
-  --brand-soft-hover: rgba(10, 132, 255, 0.26);
-  --brand-ink: #64b5ff;
+  --brand-soft-hover: rgba(10, 132, 255, 0.28);
+  --brand-ink: #6cc0ff;
 
   --cta-bg: #0a84ff;
   --cta-hover: #2c96ff;
   --cta-ink: #ffffff;
 
-  --ambient-glow-1: rgba(10, 132, 255, 0.09);
-  --ambient-glow-2: rgba(94, 92, 230, 0.06);
+  --mist-1: rgba(58, 152, 255, 0.24);
+  --mist-2: rgba(124, 166, 255, 0.17);
+  --mist-3: rgba(146, 224, 255, 0.13);
+  --mist-base: linear-gradient(145deg, #090e18 0%, #060910 52%, #0a101b 100%);
+
+  --glass-card: rgba(21, 26, 38, 0.56);
+  --glass-card-hover: rgba(29, 36, 52, 0.72);
+  --glass-modal: rgba(18, 23, 34, 0.78);
+  --glass-pill: rgba(34, 42, 60, 0.52);
+  --glass-border-outer: rgba(208, 230, 255, 0.135);
+  --glass-border-hover: rgba(208, 230, 255, 0.25);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(220, 238, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.015) 44%,
+    rgba(148, 206, 255, 0.055) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(232, 245, 255, 0.22),
+    inset 0 0 0 0.5px rgba(232, 245, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+  --frost-grain-opacity: 0.04;
 
   --danger-bg: rgba(255, 69, 58, 0.16);
   --danger-border: rgba(255, 69, 58, 0.32);
-  --danger-ink: #ff6961;
+  --danger-ink: #ff7068;
   --danger-bar: #ff453a;
 
   --warn-bg: rgba(255, 159, 10, 0.16);
   --warn-border: rgba(255, 159, 10, 0.32);
-  --warn-ink: #ffb340;
+  --warn-ink: #ffb84d;
   --warn-bar: #ff9f0a;
 
   --ok-bg: rgba(48, 209, 88, 0.16);
   --ok-border: rgba(48, 209, 88, 0.3);
-  --ok-ink: #4cd964;
+  --ok-ink: #52de6b;
   --ok-bar: #30d158;
 
-  --muted-bg: rgba(118, 118, 128, 0.22);
-  --muted-border: rgba(255, 255, 255, 0.1);
-  --muted-ink: #98989d;
+  --muted-bg: rgba(138, 152, 174, 0.2);
+  --muted-border: rgba(212, 230, 255, 0.11);
+  --muted-ink: #9ca7ba;
 
-  --switch-off: #39393d;
+  --switch-off: rgba(120, 134, 156, 0.35);
   --switch-on: #30d158;
 
   --shadow-card:
-    0 1px 0 rgba(255, 255, 255, 0.05) inset,
-    0 10px 28px rgba(0, 0, 0, 0.38);
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 14px 34px -8px rgba(0, 0, 0, 0.46);
   --shadow-card-hover:
-    0 1px 0 rgba(255, 255, 255, 0.09) inset,
-    0 16px 40px rgba(0, 0, 0, 0.56);
-  --shadow-modal: 0 34px 80px rgba(0, 0, 0, 0.72);
-  --shadow-pill: 0 2px 6px rgba(0, 0, 0, 0.36);
-  --inset-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.085);
+    0 2px 6px rgba(0, 0, 0, 0.34),
+    0 20px 46px -8px rgba(0, 0, 0, 0.62);
+  --shadow-modal: 0 36px 88px rgba(0, 0, 0, 0.76);
+  --shadow-pill: 0 2px 8px rgba(0, 0, 0, 0.38);
+  --inset-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.09);
 }
 
 /* ==========================================================================
-   5. 沙漠钛金 · Desert Titanium & Amber (Dark)
+   5. 沙漠钛金 · Smoked Titanium Dusk Mist (Dark)
    ========================================================================== */
 [data-preset="titanium-amber"] {
-  --bg-canvas: #100f0d;
+  --bg-canvas: #0f0e0c;
+  --bg-canvas-ceramic: #100f0d;
   --bg-surface: #1b1915;
   --bg-elevated: #23201b;
-  --bg-vibrancy: rgba(24, 21, 18, 0.82);
-  --bg-tint: rgba(212, 161, 85, 0.12);
-  --bg-hover: rgba(212, 161, 85, 0.2);
-  --border-subtle: rgba(235, 206, 162, 0.11);
-  --border-strong: rgba(235, 206, 162, 0.22);
+  --bg-vibrancy: rgba(22, 19, 16, 0.7);
+  --bg-vibrancy-ceramic: rgba(24, 21, 18, 0.82);
+  --bg-tint: rgba(218, 174, 106, 0.13);
+  --bg-hover: rgba(218, 174, 106, 0.22);
+  --border-subtle: rgba(240, 214, 172, 0.12);
+  --border-strong: rgba(240, 214, 172, 0.24);
 
-  --ink-1: #f5efe6;
-  --ink-2: #bfb5a6;
-  --ink-3: #8e8374;
+  --ink-1: #f6f0e7;
+  --ink-2: #c3b8a8;
+  --ink-3: #928676;
 
   --brand: #d4a155;
   --brand-hover: #e1b26b;
-  --brand-soft: rgba(212, 161, 85, 0.16);
-  --brand-soft-hover: rgba(212, 161, 85, 0.25);
-  --brand-ink: #e8be7d;
+  --brand-soft: rgba(212, 161, 85, 0.17);
+  --brand-soft-hover: rgba(212, 161, 85, 0.26);
+  --brand-ink: #ecc382;
 
   --cta-bg: #d4a155;
   --cta-hover: #e1b26b;
   --cta-ink: #16130e;
 
-  --ambient-glow-1: rgba(212, 161, 85, 0.1);
-  --ambient-glow-2: rgba(180, 110, 62, 0.07);
-  --switch-off: #3a342c;
+  --mist-1: rgba(220, 168, 88, 0.22);
+  --mist-2: rgba(176, 126, 86, 0.17);
+  --mist-3: rgba(240, 218, 184, 0.12);
+  --mist-base: linear-gradient(145deg, #16130f 0%, #0f0d0b 52%, #15110d 100%);
+
+  --glass-card: rgba(31, 27, 22, 0.6);
+  --glass-card-hover: rgba(41, 36, 29, 0.74);
+  --glass-modal: rgba(28, 25, 20, 0.8);
+  --glass-pill: rgba(48, 41, 32, 0.54);
+  --glass-border-outer: rgba(242, 218, 178, 0.145);
+  --glass-border-hover: rgba(242, 218, 178, 0.27);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 240, 214, 0.11) 0%,
+    rgba(255, 255, 255, 0.015) 44%,
+    rgba(218, 168, 92, 0.055) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 238, 208, 0.2),
+    inset 0 0 0 0.5px rgba(255, 238, 208, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+
+  --switch-off: rgba(132, 118, 98, 0.36);
   --switch-on: #d4a155;
 }
 
 /* ==========================================================================
-   6. 极夜松林 · Nordic Deep Pine (Dark)
+   6. 极夜松林 · Arctic Fjord Aurora Mist (Dark)
    ========================================================================== */
 [data-preset="nordic-aurora"] {
-  --bg-canvas: #081013;
+  --bg-canvas: #071014;
+  --bg-canvas-ceramic: #081013;
   --bg-surface: #111d22;
   --bg-elevated: #17262c;
-  --bg-vibrancy: rgba(14, 24, 28, 0.82);
-  --bg-tint: rgba(120, 178, 170, 0.14);
-  --bg-hover: rgba(120, 178, 170, 0.22);
-  --border-subtle: rgba(167, 243, 208, 0.1);
-  --border-strong: rgba(167, 243, 208, 0.2);
+  --bg-vibrancy: rgba(12, 23, 28, 0.68);
+  --bg-vibrancy-ceramic: rgba(14, 24, 28, 0.82);
+  --bg-tint: rgba(124, 190, 184, 0.15);
+  --bg-hover: rgba(124, 190, 184, 0.24);
+  --border-subtle: rgba(176, 246, 224, 0.11);
+  --border-strong: rgba(176, 246, 224, 0.22);
 
   --ink-1: #ecfdf5;
-  --ink-2: #a5c2bd;
-  --ink-3: #70908b;
+  --ink-2: #a8c7c2;
+  --ink-3: #749691;
 
   --brand: #2cc990;
   --brand-hover: #42dca4;
-  --brand-soft: rgba(44, 201, 144, 0.15);
-  --brand-soft-hover: rgba(44, 201, 144, 0.24);
-  --brand-ink: #6ee7b7;
+  --brand-soft: rgba(44, 201, 144, 0.16);
+  --brand-soft-hover: rgba(44, 201, 144, 0.25);
+  --brand-ink: #72ecbe;
 
   --cta-bg: #2cc990;
   --cta-hover: #42dca4;
   --cta-ink: #061411;
 
-  --ambient-glow-1: rgba(44, 201, 144, 0.1);
-  --ambient-glow-2: rgba(56, 189, 248, 0.06);
-  --switch-off: #24383f;
+  --mist-1: rgba(46, 214, 166, 0.24);
+  --mist-2: rgba(74, 196, 240, 0.2);
+  --mist-3: rgba(172, 246, 230, 0.12);
+  --mist-base: linear-gradient(145deg, #0a161b 0%, #071014 52%, #09181c 100%);
+
+  --glass-card: rgba(16, 31, 37, 0.56);
+  --glass-card-hover: rgba(22, 41, 49, 0.72);
+  --glass-modal: rgba(15, 29, 35, 0.78);
+  --glass-pill: rgba(26, 48, 56, 0.54);
+  --glass-border-outer: rgba(182, 248, 230, 0.15);
+  --glass-border-hover: rgba(182, 248, 230, 0.27);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(214, 254, 244, 0.12) 0%,
+    rgba(255, 255, 255, 0.015) 44%,
+    rgba(64, 196, 242, 0.06) 100%
+  );
+  --glass-rim:
+    inset 0 1px 0 rgba(216, 255, 245, 0.22),
+    inset 0 0 0 0.5px rgba(216, 255, 245, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+
+  --switch-off: rgba(88, 126, 134, 0.36);
   --switch-on: #2cc990;
 }
 
 /* ==========================================================================
-   Base Surface, Studio Ambient Light & Material Polish
+   Base Surface, Optical Ice-Mist Atmosphere & Micro-Frost Grain
    ========================================================================== */
 html,
 body {
@@ -275,6 +411,7 @@ body {
   color: var(--ink-1);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -282,11 +419,38 @@ body {
 }
 
 .app-ambient-backdrop {
+  position: relative;
+  isolation: isolate;
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(960px 440px at 78% -8%, var(--ambient-glow-1), transparent 68%),
-    radial-gradient(760px 380px at 14% 106%, var(--ambient-glow-2), transparent 66%);
+    radial-gradient(940px 520px at 84% -6%, var(--mist-1), transparent 66%),
+    radial-gradient(780px 480px at 10% 96%, var(--mist-2), transparent 64%),
+    radial-gradient(660px 440px at 46% 34%, var(--mist-3), transparent 70%),
+    var(--mist-base);
   background-attachment: fixed;
+}
+
+/* Ultra-fine optical micro-frost grain (eliminates gradient banding & adds studio HD texture) */
+.app-ambient-backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--frost-grain-opacity);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+[data-surface="ceramic"] .app-ambient-backdrop {
+  background-color: var(--bg-canvas-ceramic);
+  background-image:
+    radial-gradient(880px 420px at 80% -10%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 68%);
+}
+
+[data-surface="ceramic"] .app-ambient-backdrop::before {
+  opacity: 0;
 }
 
 .tabular-nums {
@@ -305,16 +469,25 @@ body {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+/* ==========================================================================
+   Optical Frosted Ice-Glass Surfaces (Default) vs Crisp Matte Ceramic
+   ========================================================================== */
 .apple-card {
-  background-color: var(--bg-surface);
-  border: 0.5px solid var(--border-subtle);
-  box-shadow: var(--shadow-card), var(--inset-highlight);
+  background-color: var(--glass-card);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: var(--shadow-card), var(--glass-rim);
 }
 
 .apple-card-interactive {
-  background-color: var(--bg-surface);
-  border: 0.5px solid var(--border-subtle);
-  box-shadow: var(--shadow-card), var(--inset-highlight);
+  background-color: var(--glass-card);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: var(--shadow-card), var(--glass-rim);
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -322,50 +495,127 @@ body {
     background-color 220ms ease;
 }
 .apple-card-interactive:hover {
-  transform: translateY(-1.5px);
-  box-shadow: var(--shadow-card-hover), var(--inset-highlight);
-  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  background-color: var(--glass-card-hover);
+  box-shadow: var(--shadow-card-hover), var(--glass-rim);
+  border-color: var(--glass-border-hover);
+}
+
+.apple-modal-glass {
+  background-color: var(--glass-modal);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  backdrop-filter: blur(36px) saturate(200%);
+  border-color: var(--glass-border-outer);
+  box-shadow: var(--shadow-modal), var(--glass-rim);
 }
 
 .apple-vibrancy {
   background-color: var(--bg-vibrancy);
-  -webkit-backdrop-filter: saturate(185%) blur(26px);
-  backdrop-filter: saturate(185%) blur(26px);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-backdrop-filter: saturate(200%) blur(36px);
+  backdrop-filter: saturate(200%) blur(36px);
+}
+
+[data-theme="dark"] .apple-vibrancy {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.apple-frost-pill {
+  background-color: var(--glass-pill);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
+  border: 0.5px solid var(--glass-border-outer);
+  box-shadow: var(--shadow-pill), var(--inset-highlight);
 }
 
 .apple-input {
-  background-color: var(--bg-tint);
-  border: 1px solid transparent;
+  background-color: var(--glass-pill);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(165%);
+  border: 1px solid var(--glass-border-outer);
   color: var(--ink-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     background-color 160ms ease-out,
     border-color 160ms ease-out,
     box-shadow 160ms ease-out;
 }
 .apple-input:focus {
-  background-color: var(--bg-surface);
+  background-color: var(--glass-card-hover);
   border-color: var(--brand);
-  box-shadow: 0 0 0 3.5px var(--brand-soft);
+  box-shadow: 0 0 0 3.5px var(--brand-soft), var(--inset-highlight);
   outline: none;
+}
+
+/* Ceramic Matte Surface Override */
+[data-surface="ceramic"] .apple-card,
+[data-surface="ceramic"] .apple-card-interactive {
+  background-color: var(--bg-surface);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0.5px solid var(--border-subtle);
+  box-shadow: var(--shadow-card), var(--inset-highlight);
+}
+[data-surface="ceramic"] .apple-card-interactive:hover {
+  background-color: var(--bg-surface);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover), var(--inset-highlight);
+}
+[data-surface="ceramic"] .apple-modal-glass {
+  background-color: var(--bg-elevated);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-modal), var(--inset-highlight);
+}
+[data-surface="ceramic"] .apple-vibrancy {
+  background-color: var(--bg-vibrancy-ceramic);
+  background-image: none;
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+}
+[data-surface="ceramic"] .apple-input {
+  background-color: var(--bg-tint);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-surface="ceramic"] .apple-input:focus {
+  background-color: var(--bg-surface);
 }
 
 .apple-primary-btn {
   background-color: var(--cta-bg);
   background-image: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0) 60%
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(0, 0, 0, 0.05) 100%
   );
   color: var(--cta-ink);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 10px -2px color-mix(in srgb, var(--cta-bg) 42%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.18),
+    0 3px 12px -2px color-mix(in srgb, var(--cta-bg) 44%, transparent);
 }
 .apple-primary-btn:hover {
   background-color: var(--cta-hover);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 6px 18px -3px color-mix(in srgb, var(--cta-bg) 48%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
+    0 7px 20px -3px color-mix(in srgb, var(--cta-bg) 52%, transparent);
 }
 
 .kbd-cap {
@@ -380,8 +630,8 @@ body {
   font-size: 10.5px;
   font-weight: 500;
   color: var(--ink-3);
-  background-color: var(--bg-surface);
-  border: 0.5px solid var(--border-subtle);
+  background-color: var(--glass-pill);
+  border: 0.5px solid var(--glass-border-outer);
 }
 
 button,

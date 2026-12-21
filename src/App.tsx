@@ -530,9 +530,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
         <div className="min-h-screen flex flex-col md:flex-row app-ambient-backdrop">
-          {/* macOS Sequoia Vibrancy Sidebar */}
+          {/* macOS Sequoia Ice-Mist Vibrancy Sidebar */}
           <aside
-            className="hidden md:flex md:w-[272px] shrink-0 flex-col border-r sticky top-0 h-screen apple-vibrancy"
+            className="hidden md:flex md:w-[272px] shrink-0 flex-col border-r sticky top-0 h-screen z-10 apple-vibrancy"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             {/* Brand */}
@@ -755,7 +755,7 @@ export default function App() {
           </header>
 
           {/* Main Workspace */}
-          <main className="flex-1 min-w-0 pb-24 md:pb-12">
+          <main className="relative z-10 flex-1 min-w-0 pb-24 md:pb-12">
             <div className="max-w-[1120px] mx-auto px-4 md:px-8 pt-4 md:pt-7 space-y-5">
               {/* Mobile Search Drawer */}
               <AnimatePresence>
@@ -768,7 +768,7 @@ export default function App() {
                     className="md:hidden relative"
                   >
                     <Search
-                      className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none"
                       style={{ color: 'var(--ink-3)' }}
                     />
                     <input
@@ -786,7 +786,7 @@ export default function App() {
                         type="button"
                         onClick={() => setSearchQuery('')}
                         aria-label="清空搜索"
-                        className="absolute right-3 top-1/2 -translate-y-1/2"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         <X className="w-4 h-4" />
@@ -955,10 +955,7 @@ export default function App() {
                   </div>
 
                   {/* Apple Spring Segmented Control */}
-                  <div
-                    className="inline-flex items-center p-[3px] rounded-full shrink-0"
-                    style={{ backgroundColor: 'var(--bg-tint)' }}
-                  >
+                  <div className="apple-frost-pill inline-flex items-center p-[3px] rounded-full shrink-0">
                     {(
                       [
                         { id: 'list', label: '清单', icon: LayoutGrid },
@@ -998,7 +995,7 @@ export default function App() {
                   <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                     <div className="hidden md:block relative w-60">
                       <Search
-                        className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2"
+                        className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none"
                         style={{ color: 'var(--ink-3)' }}
                       />
                       <input
@@ -1010,7 +1007,7 @@ export default function App() {
                         className="apple-input w-full pl-9 pr-8 py-1.5 rounded-full text-xs"
                       />
                       {!searchQuery && (
-                        <span className="kbd-cap absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <span className="kbd-cap absolute right-2 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
                           /
                         </span>
                       )}
@@ -1402,9 +1399,9 @@ function AppleSmartTile({
       onClick={onClick}
       className="apple-card-interactive text-left rounded-[22px] p-4 cursor-pointer active:scale-[0.97]"
       style={{
-        backgroundImage: `radial-gradient(150px 96px at 14% 12%, color-mix(in srgb, ${iconBg} 11%, transparent), transparent 74%)`,
+        backgroundImage: `radial-gradient(156px 104px at 14% 12%, color-mix(in srgb, ${iconBg} 15%, transparent), transparent 74%), var(--glass-sheen)`,
         boxShadow: active
-          ? `0 0 0 1.5px color-mix(in srgb, ${iconBg} 72%, transparent), var(--shadow-card)`
+          ? `0 0 0 1.5px color-mix(in srgb, ${iconBg} 72%, transparent), var(--shadow-card), var(--glass-rim)`
           : undefined,
       }}
     >
@@ -1506,13 +1503,15 @@ function MobilePill({
     <button
       type="button"
       onClick={onClick}
-      className="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer tabular-nums transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.94]"
+      className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer tabular-nums transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.94] ${
+        active ? '' : 'apple-frost-pill'
+      }`}
       style={{
-        backgroundColor: active ? 'var(--cta-bg)' : 'var(--bg-surface)',
+        backgroundColor: active ? 'var(--cta-bg)' : undefined,
         color: active ? 'var(--cta-ink)' : 'var(--ink-1)',
         boxShadow: active
-          ? '0 2px 8px color-mix(in srgb, var(--brand) 28%, transparent)'
-          : 'var(--shadow-pill)',
+          ? 'inset 0 1px 0 rgba(255,255,255,0.3), 0 3px 10px color-mix(in srgb, var(--brand) 32%, transparent)'
+          : undefined,
       }}
     >
       {label}

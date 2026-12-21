@@ -244,29 +244,42 @@ export function ItemCard({
           )}
         </div>
 
-        {/* Precision Double-Layer Apple Health / Watch Dial Ring */}
+        {/* Precision Double-Layer Optical Ice-Glass Dial Ring */}
         <div className="shrink-0 flex flex-col items-center">
-          <div className="relative w-[68px] h-[68px] flex items-center justify-center">
-            <svg viewBox="0 0 68 68" className="w-full h-full" aria-hidden="true">
+          <div className="relative w-[70px] h-[70px] flex items-center justify-center">
+            <svg
+              viewBox="0 0 68 68"
+              shapeRendering="geometricPrecision"
+              className="w-full h-full overflow-visible"
+              aria-hidden="true"
+            >
               {/* Subtle 12-hour precision micro dial dots */}
               {DIAL_ANGLES.map((deg) => {
                 const rad = (deg * Math.PI) / 180;
-                const x = 34 + Math.cos(rad) * 30.2;
-                const y = 34 + Math.sin(rad) * 30.2;
+                const x = 34 + Math.cos(rad) * 30.6;
+                const y = 34 + Math.sin(rad) * 30.6;
                 return (
                   <circle
                     key={deg}
                     cx={x}
                     cy={y}
-                    r={deg % 90 === 0 ? 1.1 : 0.75}
+                    r={deg % 90 === 0 ? 1.05 : 0.72}
                     fill="var(--ink-3)"
-                    opacity={deg % 90 === 0 ? 0.34 : 0.18}
+                    opacity={deg % 90 === 0 ? 0.36 : 0.2}
                   />
                 );
               })}
 
-              {/* Soft radial backdrop fill */}
-              <circle cx="34" cy="34" r="22" fill={style.bg} opacity="0.65" />
+              {/* Frosted inner glass lens disc */}
+              <circle cx="34" cy="34" r="21.6" fill={style.bg} opacity="0.72" />
+              <circle
+                cx="34"
+                cy="34"
+                r="21.1"
+                fill="none"
+                stroke="var(--glass-border-outer)"
+                strokeWidth="0.75"
+              />
 
               {/* Track ring */}
               <circle
@@ -278,15 +291,15 @@ export function ItemCard({
                 strokeWidth="4.2"
               />
 
-              {/* Subtle outer halo arc */}
+              {/* Diffuse frosted outer halo arc */}
               <circle
                 cx="34"
                 cy="34"
                 r={radius}
                 fill="none"
                 stroke={style.ring}
-                strokeWidth="7.5"
-                strokeOpacity="0.14"
+                strokeWidth="8.2"
+                strokeOpacity="0.18"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
@@ -296,19 +309,20 @@ export function ItemCard({
                 }}
               />
 
-              {/* Crisp foreground progress arc */}
+              {/* Crisp high-definition foreground progress arc */}
               <circle
                 cx="34"
                 cy="34"
                 r={radius}
                 fill="none"
                 stroke={style.ring}
-                strokeWidth="4.2"
+                strokeWidth="4.1"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
                 transform="rotate(-90 34 34)"
                 style={{
+                  filter: `drop-shadow(0 0 3px color-mix(in srgb, ${style.ring} 38%, transparent))`,
                   transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
@@ -331,12 +345,12 @@ export function ItemCard({
         </div>
       </div>
 
-      {/* Tactile Apple Action Row */}
+      {/* Tactile Frosted Apple Action Row */}
       <div
         className="px-4 py-2.5 border-t flex items-center justify-between gap-2"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 48%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--glass-pill) 42%, transparent)',
         }}
       >
         <div className="flex items-center gap-1.5 flex-wrap">

@@ -1,9 +1,10 @@
-import { Check, Palette, RotateCcw } from 'lucide-react';
+import { Check, Layers, Palette, RotateCcw, Sparkles } from 'lucide-react';
 import {
   CUSTOM_ACCENT_SWATCHES,
   THEME_PRESETS,
   THEME_PRESET_MAP,
   getReadableOnColor,
+  type SurfaceFinish,
   type ThemePreference,
   type ThemePresetId,
 } from '../data/themes';
@@ -24,24 +25,87 @@ export function AppearanceModal({
 }: AppearanceModalProps) {
   const activeMeta = THEME_PRESET_MAP[preference.preset] ?? THEME_PRESET_MAP['apple-frost'];
   const effectiveAccent = preference.customAccent ?? activeMeta.defaultAccent;
+  const activeSurface: SurfaceFinish = preference.surface === 'ceramic' ? 'ceramic' : 'ice-mist';
 
   const selectPreset = (preset: ThemePresetId) => {
-    onChange({ preset, customAccent: undefined });
+    onChange({ ...preference, preset, customAccent: undefined });
   };
 
   const selectAccent = (hex?: string) => {
     onChange({ ...preference, customAccent: hex });
   };
 
+  const selectSurface = (surface: SurfaceFinish) => {
+    onChange({ ...preference, surface });
+  };
+
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogSheet
-        title="画风与质感主题"
-        description="6 套精选浅色 / 深色材质画风，支持任意自定义主强调色"
+        title="画风与冰雾质感"
+        description="6 套精选浅色 / 深色材质画风 · 支持冰雾磨砂玻璃与自定义强调色"
         icon={<Palette className="w-5 h-5" strokeWidth={1.75} />}
-        className="sm:max-w-[600px]"
+        className="sm:max-w-[608px]"
       >
         <div className="p-5 sm:p-6 space-y-5 overflow-y-auto safe-bottom">
+          {/* Optical Surface Finish Switcher */}
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                {
+                  id: 'ice-mist',
+                  title: '冰雾磨砂',
+                  desc: '多层冷暖雾光 · 通透毛玻璃与高光棱边',
+                  icon: Sparkles,
+                },
+                {
+                  id: 'ceramic',
+                  title: '纯净瓷面',
+                  desc: '经典 Apple 实底哑光 · 极致纯粹干净',
+                  icon: Layers,
+                },
+              ] as const
+            ).map((opt) => {
+              const selected = activeSurface === opt.id;
+              const Icon = opt.icon;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => selectSurface(opt.id)}
+                  className="text-left rounded-[16px] px-3.5 py-2.5 flex items-center gap-3 cursor-pointer transition-[transform,box-shadow,background-color] duration-150 active:scale-[0.97]"
+                  style={{
+                    backgroundColor: selected ? 'var(--brand-soft)' : 'var(--bg-tint)',
+                    boxShadow: selected
+                      ? `0 0 0 1.5px ${effectiveAccent}, var(--inset-highlight)`
+                      : 'inset 0 1px 0 rgba(255,255,255,0.12)',
+                  }}
+                >
+                  <span
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: selected ? effectiveAccent : 'var(--glass-pill)',
+                      color: selected ? getReadableOnColor(effectiveAccent) : 'var(--ink-2)',
+                    }}
+                  >
+                    <Icon className="w-4 h-4" strokeWidth={1.9} />
+                  </span>
+                  <div className="min-w-0">
+                    <div
+                      className="text-xs font-semibold tracking-[-0.01em]"
+                      style={{ color: 'var(--ink-1)' }}
+                    >
+                      {opt.title}
+                    </div>
+                    <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--ink-3)' }}>
+                      {opt.desc}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Curated 6 Aesthetic Worlds */}
           <div>
             <div className="flex items-center justify-between mb-3">
@@ -62,12 +126,12 @@ export function AppearanceModal({
                     key={preset.id}
                     type="button"
                     onClick={() => selectPreset(preset.id)}
-                    className="group text-left rounded-[18px] p-2.5 cursor-pointer transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96]"
+                    className="group text-left rounded-[18px] p-2.5 cursor-pointer transition-[transform,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96]"
                     style={{
-                      backgroundColor: 'var(--bg-canvas)',
+                      backgroundColor: 'var(--bg-tint)',
                       boxShadow: selected
                         ? `0 0 0 2px ${displayAccent}, var(--shadow-card)`
-                        : '0 0 0 0.5px var(--border-subtle)',
+                        : 'inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 0.5px var(--border-subtle)',
                     }}
                   >
                     {/* Live Mini-App Preview Swatch */}
@@ -75,12 +139,28 @@ export function AppearanceModal({
                       className="relative h-[86px] rounded-[12px] overflow-hidden border flex"
                       style={{
                         backgroundColor: preset.previewCanvas,
+                        backgroundImage:
+                          activeSurface === 'ice-mist'
+                            ? `radial-gradient(90px 56px at 85% 5%, color-mix(in srgb, ${displayAccent} 24%, transparent), transparent 70%)`
+                            : undefined,
                         borderColor:
                           preset.mode === 'dark'
-                            ? 'rgba(255,255,255,0.09)'
-                            : 'rgba(0,0,0,0.06)',
+                            ? 'rgba(255,255,255,0.12)'
+                            : 'rgba(15,35,65,0.08)',
                       }}
                     >
+                      {activeSurface === 'ice-mist' && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 z-10"
+                          style={{
+                            backgroundImage:
+                              preset.mode === 'dark'
+                                ? 'linear-gradient(140deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0) 48%)'
+                                : 'linear-gradient(140deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 52%)',
+                          }}
+                        />
+                      )}
                       {/* Mini sidebar */}
                       <div
                         className="w-[30%] h-full p-2 flex flex-col gap-1.5 border-r"
@@ -204,8 +284,11 @@ export function AppearanceModal({
 
           {/* Custom Accent Color Studio */}
           <div
-            className="rounded-[18px] p-4 space-y-3"
-            style={{ backgroundColor: 'var(--bg-canvas)' }}
+            className="rounded-[18px] p-4 space-y-3 border"
+            style={{
+              backgroundColor: 'var(--bg-tint)',
+              borderColor: 'var(--border-subtle)',
+            }}
           >
             <div className="flex items-center justify-between gap-2">
               <div>

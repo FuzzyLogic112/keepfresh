@@ -400,6 +400,7 @@ export function loadThemePreference(): ThemePreference {
             typeof parsed.customAccent === 'string' && isValidHexColor(parsed.customAccent)
               ? parsed.customAccent
               : undefined,
+          surface: parsed.surface === 'ceramic' ? 'ceramic' : 'ice-mist',
         };
       }
     } catch {
@@ -407,8 +408,8 @@ export function loadThemePreference(): ThemePreference {
     }
   }
   const legacy = safeGetLocalStorage(THEME_KEY);
-  if (legacy === 'dark') return { preset: 'apple-obsidian' };
-  return { preset: 'apple-frost' };
+  if (legacy === 'dark') return { preset: 'apple-obsidian', surface: 'ice-mist' };
+  return { preset: 'apple-frost', surface: 'ice-mist' };
 }
 
 export function saveThemePreference(pref: ThemePreference): void {

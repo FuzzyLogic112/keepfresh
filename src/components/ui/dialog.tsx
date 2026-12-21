@@ -24,19 +24,14 @@ export function DialogSheet({
 }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="kf-dialog-overlay fixed inset-0 z-50 bg-black/32 backdrop-blur-[8px]" />
+      <DialogPrimitive.Overlay className="kf-dialog-overlay fixed inset-0 z-50 bg-slate-950/28 backdrop-blur-[12px]" />
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-none">
         <DialogPrimitive.Content
           className={cn(
-            'kf-dialog-content pointer-events-auto w-full sm:max-w-[580px] max-h-[92vh]',
-            'rounded-t-[28px] sm:rounded-[24px] border flex flex-col overflow-hidden',
+            'kf-dialog-content apple-modal-glass pointer-events-auto w-full sm:max-w-[580px] max-h-[92vh]',
+            'rounded-t-[28px] sm:rounded-[26px] border flex flex-col overflow-hidden',
             className,
           )}
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-            boxShadow: 'var(--shadow-modal), var(--inset-highlight)',
-          }}
         >
           {/* iOS Sheet Grabber */}
           <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">

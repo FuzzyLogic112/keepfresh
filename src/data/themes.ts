@@ -6,6 +6,8 @@ export type ThemePresetId =
   | 'titanium-amber'
   | 'nordic-aurora';
 
+export type SurfaceFinish = 'ice-mist' | 'ceramic';
+
 export interface ThemePresetMeta {
   id: ThemePresetId;
   name: string;
@@ -23,18 +25,20 @@ export interface ThemePreference {
   preset: ThemePresetId;
   /** Optional user hex override, e.g. '#7C3AED'. Undefined = use preset default. */
   customAccent?: string;
+  /** Optical surface material: 'ice-mist' (translucent frosted glass) or 'ceramic' (solid matte). */
+  surface?: SurfaceFinish;
 }
 
 export const THEME_PRESETS: ThemePresetMeta[] = [
   {
     id: 'apple-frost',
     name: '冰瓷极简',
-    subtitle: '经典 Apple 瓷白与系统海蓝',
+    subtitle: '冰川雾白与清透系统海蓝',
     mode: 'light',
     defaultAccent: '#0071E3',
-    previewCanvas: '#F5F5F7',
+    previewCanvas: '#EBF1F8',
     previewSurface: '#FFFFFF',
-    previewSidebar: '#EFEFF2',
+    previewSidebar: '#E4ECF5',
     previewInk: '#1D1D1F',
     previewAccent: '#0071E3',
   },
@@ -143,6 +147,7 @@ export function applyThemeToDocument(pref: ThemePreference): void {
 
   root.dataset.theme = meta.mode;
   root.dataset.preset = meta.id;
+  root.dataset.surface = pref.surface === 'ceramic' ? 'ceramic' : 'ice-mist';
 
   const accent =
     pref.customAccent && isValidHexColor(pref.customAccent) ? pref.customAccent : null;
