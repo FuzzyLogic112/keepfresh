@@ -1,0 +1,7 @@
+# Ensure GitHub Linguist accurately highlights TypeScript as primary language
+*.ts linguist-detectable=true
+*.tsx linguist-detectable=true
+docs/** linguist-documentation
+public/** linguist-vendored
+*.html linguist-documentation
+*.css linguist-documentation

@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  advanceBillingDate,
+  calcMonthlyCost,
+  calcYearlyCost,
+  getDaysRemaining,
+  getUrgencyLevel,
+  isValidDateString,
+  summarizeItems,
+} from '../src/utils/dateCalc';
+import type { ReminderItem } from '../src/types/item';
+
+const makeItem = (overrides: Partial<ReminderItem> = {}): ReminderItem => ({
+  id: 'id-1',
+  name: '测试项',
+  category: 'subscription',
+  expiryDate: '2026-12-28',
+  remindDaysBefore: [7, 3, 0],
+  status: 'active',
+  createdAt: '2026-12-21T00:00:00.000Z',
+  updatedAt: '2026-12-21T00:00:00.000Z',
+  ...overrides,
+});
+
+describe('dateCalc', () => {
+  it('validates real calendar YYYY-MM-DD strings strictly', () => {
+    expect(isValidDateString('2026-12-21')).toBe(true);
+    expect(isValidDateString('2028-02-29')).toBe(true);
+    expect(isValidDateString('2026-02-29')).toBe(false);
+    expect(isValidDateString('2026-13-01')).toBe(false);
+    expect(isValidDateString('2026-12-32')).toBe(false);
+    expect(isValidDateString('not-a-date')).toBe(false);
+  });
+
+  it('calculates remaining days without UTC off-by-one errors', () => {
+    expect(getDaysRemaining('2026-12-21', '2026-12-21')).toBe(0);
+    expect(getDaysRemaining('2026-12-24', '2026-12-21')).toBe(3);
+    expect(getDaysRemaining('2026-12-19', '2026-12-21')).toBe(-2);
+    expect(addDays('2026-12-30', 5)).toBe('2027-01-04');
+  });
+
+  it('classifies urgency levels accurately', () => {
+    expect(getUrgencyLevel(-1, 'active')).toBe('overdue');
+    expect(getUrgencyLevel(0, 'active')).toBe('urgent');
+    expect(getUrgencyLevel(3, 'active')).toBe('urgent');
+    expect(getUrgencyLevel(4, 'active')).toBe('soon');
+    expect(getUrgencyLevel(7, 'active')).toBe('soon');
+    expect(getUrgencyLevel(8, 'active')).toBe('healthy');
+    expect(getUrgencyLevel(-5, 'archived')).toBe('archived');
+  });
+
+  it('handles month-end and leap-year billing rollover safely', () => {
+    expect(advanceBillingDate('2026-01-31', 'monthly')).toBe('2026-02-28');
+    expect(advanceBillingDate('2028-01-31', 'monthly')).toBe('2028-02-29');
+    expect(advanceBillingDate('2026-01-31', 'quarterly')).toBe('2026-04-30');
+    expect(advanceBillingDate('2024-02-29', 'yearly')).toBe('2025-02-28');
+    expect(advanceBillingDate('2026-12-21', 'custom', 14)).toBe('2027-01-04');
+  });
+
+  it('computes monthly/yearly subscription spend only for active subscriptions', () => {
+    expect(calcMonthlyCost(30, 'monthly')).toBeCloseTo(30, 2);
+    expect(calcMonthlyCost(90, 'quarterly')).toBeCloseTo(30, 2);
+    expect(calcMonthlyCost(120, 'yearly')).toBeCloseTo(10, 2);
+    expect(calcMonthlyCost(15, 'custom', 15)).toBeCloseTo(30, 2);
+    expect(calcYearlyCost(120, 'yearly')).toBeCloseTo(120, 2);
+
+    const items: ReminderItem[] = [
+      makeItem({ id: '1', category: 'subscription', expiryDate: '2026-12-23', price: 30, cycle: 'monthly' }),
+      makeItem({ id: '2', category: 'subscription', expiryDate: '2027-06-01', price: 120, cycle: 'yearly' }),
+      makeItem({ id: '3', category: 'subscription', expiryDate: '2026-12-22', price: 99, cycle: 'monthly', status: 'archived' }),
+      makeItem({ id: '4', category: 'medicine', expiryDate: '2026-12-20', price: 45 }),
+      makeItem({ id: '5', category: 'fridge', expiryDate: '2026-12-26' }),
+    ];
+
+    const summary = summarizeItems(items, '2026-12-21');
+    expect(summary.activeCount).toBe(4);
+    expect(summary.overdueCount).toBe(1);
+    expect(summary.dueWithin7DaysCount).toBe(3); // id 1 (+2d), id 4 (-1d overdue), id 5 (+5d)
+    expect(summary.monthlySubscriptionSpend).toBeCloseTo(40, 2);
+    expect(summary.yearlySubscriptionSpend).toBeCloseTo(480, 2);
+  });
+});
