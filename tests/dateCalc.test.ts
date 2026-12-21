@@ -80,4 +80,19 @@ describe('dateCalc', () => {
     expect(summary.monthlySubscriptionSpend).toBeCloseTo(40, 2);
     expect(summary.yearlySubscriptionSpend).toBeCloseTo(480, 2);
   });
+
+  it('stays immune when a browser timezone-spoof extension shifts Date.prototype.getDate()', () => {
+    const origGetDate = Date.prototype.getDate;
+    Date.prototype.getDate = function patched() {
+      return origGetDate.call(this) - 1;
+    };
+    try {
+      expect(isValidDateString('2026-12-26')).toBe(true);
+      expect(addDays('2026-12-21', 5)).toBe('2026-12-26');
+      expect(getDaysRemaining('2026-12-26', '2026-12-21')).toBe(5);
+      expect(advanceBillingDate('2026-01-31', 'monthly')).toBe('2026-02-28');
+    } finally {
+      Date.prototype.getDate = origGetDate;
+    }
+  });
 });
