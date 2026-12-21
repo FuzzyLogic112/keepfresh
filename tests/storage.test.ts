@@ -52,4 +52,27 @@ describe('storage backup validation & merge', () => {
     expect(merged.find((i) => i.id === 'item-1')?.name).toBe('鲜牛奶 1L（更新）');
     expect(merged.find((i) => i.id === 'item-2')?.name).toBe('布洛芬');
   });
+
+  it('never throws when localStorage throws SecurityError in strict privacy mode', async () => {
+    const orig = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError: storage blocked');
+      },
+    });
+    try {
+      const { loadSavedTheme, saveTheme, loadStoredItems } = await import('../src/utils/storage');
+      expect(loadSavedTheme()).toBe('light');
+      expect(() => saveTheme('dark')).not.toThrow();
+      const loaded = await loadStoredItems();
+      expect(loaded.items).toEqual([]);
+    } finally {
+      if (orig) {
+        Object.defineProperty(globalThis, 'localStorage', orig);
+      } else {
+        delete (globalThis as Record<string, unknown>).localStorage;
+      }
+    }
+  });
 });

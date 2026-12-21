@@ -137,9 +137,26 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+function safeGetLocalStorage(key: string): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetLocalStorage(key: string, value: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore SecurityError / QuotaExceededError in strict privacy browsers
+  }
+}
+
 export async function loadStoredItems(): Promise<{ items: ReminderItem[]; initialized: boolean }> {
-  const initialized =
-    typeof localStorage !== 'undefined' && localStorage.getItem(INITIALIZED_KEY) === '1';
+  const initialized = safeGetLocalStorage(INITIALIZED_KEY) === '1';
 
   try {
     const db = await openDb();
@@ -153,15 +170,13 @@ export async function loadStoredItems(): Promise<{ items: ReminderItem[]; initia
     db.close();
     return { items, initialized };
   } catch {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(FALLBACK_KEY);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return { items: parsed as ReminderItem[], initialized: true };
-        } catch {
-          // ignore corrupted fallback
-        }
+    const raw = safeGetLocalStorage(FALLBACK_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return { items: parsed as ReminderItem[], initialized: true };
+      } catch {
+        // ignore corrupted fallback
       }
     }
     return { items: [], initialized };
@@ -169,14 +184,8 @@ export async function loadStoredItems(): Promise<{ items: ReminderItem[]; initia
 }
 
 export async function saveStoredItems(items: ReminderItem[]): Promise<void> {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(INITIALIZED_KEY, '1');
-    try {
-      localStorage.setItem(FALLBACK_KEY, JSON.stringify(items));
-    } catch {
-      // ignore quota error when IDB succeeds
-    }
-  }
+  safeSetLocalStorage(INITIALIZED_KEY, '1');
+  safeSetLocalStorage(FALLBACK_KEY, JSON.stringify(items));
 
   try {
     const db = await openDb();
@@ -192,22 +201,18 @@ export async function saveStoredItems(items: ReminderItem[]): Promise<void> {
     });
     db.close();
   } catch {
-    // fallback already written to localStorage
+    // fallback already attempted via safeSetLocalStorage
   }
 }
 
 export function loadSavedTheme(): ThemeMode {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  }
+  const saved = safeGetLocalStorage(THEME_KEY);
+  if (saved === 'light' || saved === 'dark') return saved;
   return 'light';
 }
 
 export function saveTheme(mode: ThemeMode): void {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(THEME_KEY, mode);
-  }
+  safeSetLocalStorage(THEME_KEY, mode);
 }
 
 export function downloadJsonBackup(items: ReminderItem[], filename?: string): void {
