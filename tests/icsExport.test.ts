@@ -66,4 +66,33 @@ describe('icsExport', () => {
     expect(ics).toContain('keepfresh-med-1@keepfresh.local');
     expect(ics).not.toContain('keepfresh-old-1@keepfresh.local');
   });
+
+  it('respects custom remindTime, custom category label, currency, and tags in .ics output', () => {
+    const customItem: ReminderItem = {
+      ...sampleSub,
+      id: 'pet-deworm-1',
+      name: '猫咪体外驱虫',
+      category: 'custom-pet',
+      remindTime: '20:15',
+      price: 12,
+      currency: 'USD',
+      tags: ['宠物', '客厅柜'],
+    };
+    const ics = buildIcsForItem(customItem, new Date('2026-12-21T08:00:00.000Z'), {
+      'custom-pet': {
+        id: 'custom-pet',
+        label: '宠物用品',
+        shortLabel: '宠物',
+        icon: 'paw',
+        color: 'orange',
+        defaultRemindDays: [7, 1],
+        doneActionLabel: '已驱虫',
+      },
+    });
+    expect(ics).toContain('DTSTART:20261226T201500\r\n');
+    expect(ics).toContain('DTEND:20261226T204500\r\n');
+    expect(ics).toContain('CATEGORIES:宠物用品\r\n');
+    expect(ics).toContain('$12');
+    expect(ics).toContain('#宠物');
+  });
 });

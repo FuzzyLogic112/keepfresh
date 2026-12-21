@@ -20,44 +20,58 @@ import {
   AlertTriangle,
   Archive,
   BarChart3,
+  CalendarClock,
   CalendarPlus,
   DatabaseBackup,
+  FolderPlus,
   Home,
   Layers,
   LayoutGrid,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   Sun,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
-  CATEGORY_LIST,
-  CATEGORY_MAP,
+  BUILTIN_CATEGORIES,
+  buildCategoryMap,
+  getCategoryMeta,
   type CategoryId,
+  type CategoryMeta,
+  type QuickTemplate,
   type ReminderItem,
 } from './types/item';
 import { buildStarterDemoItems } from './data/templates';
 import {
   advanceBillingDate,
+  calcMonthlyCost,
   getDaysRemaining,
   getTodayString,
   summarizeItems,
 } from './utils/dateCalc';
 import { buildIcsForItem, downloadIcsFile } from './utils/icsExport';
 import {
+  loadCustomCategories,
+  loadCustomTemplates,
   loadSavedTheme,
   loadStoredItems,
+  mergeById,
   mergeImportedItems,
+  saveCustomCategories,
+  saveCustomTemplates,
   saveStoredItems,
   saveTheme,
   type ThemeMode,
 } from './utils/storage';
-import { CategoryIcon } from './components/CategoryIcon';
+import { AppleCategoryBadge } from './components/CategoryIcon';
 import { ItemCard } from './components/ItemCard';
 import { AddEditModal } from './components/AddEditModal';
 import { CalendarModal } from './components/CalendarModal';
 import { BackupModal } from './components/BackupModal';
+import { CategoryManagerModal } from './components/CategoryManagerModal';
 import { Button } from './components/ui/button';
 import { TooltipProvider } from './components/ui/tooltip';
 
@@ -65,7 +79,7 @@ const InsightsPanel = lazy(() =>
   import('./components/InsightsPanel').then((mod) => ({ default: mod.InsightsPanel })),
 );
 
-type FilterTab = 'all' | 'urgent' | CategoryId | 'archived';
+type FilterTab = 'all' | 'urgent' | 'autorenew' | 'archived' | CategoryId;
 type SortKey = 'expiry' | 'price' | 'manual' | 'updated';
 type MainView = 'list' | 'insights';
 
@@ -74,18 +88,25 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
+const APPLE_SPRING = { type: 'spring' as const, stiffness: 460, damping: 34, mass: 0.8 };
 
 export default function App() {
   const todayStr = getTodayString();
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
 
   const [items, setItems] = useState<ReminderItem[]>([]);
+  const [customCategories, setCustomCategories] = useState<CategoryMeta[]>(() =>
+    loadCustomCategories(),
+  );
+  const [customTemplates, setCustomTemplates] = useState<QuickTemplate[]>(() =>
+    loadCustomTemplates(),
+  );
   const [hydrated, setHydrated] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => loadSavedTheme());
 
   const [activeView, setActiveView] = useState<MainView>('list');
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
+  const [activeTag, setActiveTag] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>('expiry');
@@ -94,15 +115,22 @@ export default function App() {
   const [editingItem, setEditingItem] = useState<ReminderItem | null>(null);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  const allCategories = useMemo(
+    () => [...BUILTIN_CATEGORIES, ...customCategories],
+    [customCategories],
+  );
+  const categoryMap = useMemo(() => buildCategoryMap(allCategories), [allCategories]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // Sync theme to document root
+  // Sync theme
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     saveTheme(theme);
@@ -128,8 +156,9 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      if (isTyping || addModalOpen || calendarModalOpen || backupModalOpen) return;
-
+      if (isTyping || addModalOpen || calendarModalOpen || backupModalOpen || categoryModalOpen) {
+        return;
+      }
       if (e.key === '/') {
         e.preventDefault();
         setActiveView('list');
@@ -142,9 +171,9 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addModalOpen, calendarModalOpen, backupModalOpen]);
+  }, [addModalOpen, calendarModalOpen, backupModalOpen, categoryModalOpen]);
 
-  // Load items from IndexedDB / localStorage
+  // Load items
   useEffect(() => {
     let mounted = true;
     loadStoredItems().then(({ items: stored, initialized }) => {
@@ -171,8 +200,37 @@ export default function App() {
     });
   };
 
+  const persistCustomCategories = (updater: (prev: CategoryMeta[]) => CategoryMeta[]) => {
+    setCustomCategories((prev) => {
+      const next = updater(prev);
+      saveCustomCategories(next);
+      return next;
+    });
+  };
+
+  const persistCustomTemplates = (updater: (prev: QuickTemplate[]) => QuickTemplate[]) => {
+    setCustomTemplates((prev) => {
+      const next = updater(prev);
+      saveCustomTemplates(next);
+      return next;
+    });
+  };
+
   const summary = useMemo(() => summarizeItems(items, todayStr), [items, todayStr]);
   const demoCount = useMemo(() => items.filter((i) => i.isDemo).length, [items]);
+
+  const allActiveTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      if (item.status !== 'active' || !item.tags) continue;
+      for (const tag of item.tags) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([tag]) => tag);
+  }, [items]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -183,14 +241,20 @@ export default function App() {
         if (item.status !== 'active') return false;
         if (activeFilter === 'urgent') {
           if (getDaysRemaining(item.expiryDate, todayStr) > 7) return false;
+        } else if (activeFilter === 'autorenew') {
+          if (!item.autoRenew) return false;
         } else if (activeFilter !== 'all') {
           if (item.category !== activeFilter) return false;
         }
       }
 
+      if (activeTag && !(item.tags ?? []).includes(activeTag)) {
+        return false;
+      }
+
       if (q) {
-        const hay =
-          `${item.name} ${item.notes ?? ''} ${CATEGORY_MAP[item.category].label}`.toLowerCase();
+        const catLabel = getCategoryMeta(item.category, categoryMap).label;
+        const hay = `${item.name} ${item.notes ?? ''} ${catLabel} ${(item.tags ?? []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -204,20 +268,22 @@ export default function App() {
         return a.expiryDate.localeCompare(b.expiryDate);
       }
       if (sortBy === 'price') {
-        return (b.price ?? 0) - (a.price ?? 0);
+        const ca = calcMonthlyCost(a.price, a.cycle ?? 'monthly', a.customCycleDays, a.currency ?? 'CNY');
+        const cb = calcMonthlyCost(b.price, b.cycle ?? 'monthly', b.customCycleDays, b.currency ?? 'CNY');
+        return cb - ca;
       }
       if (sortBy === 'updated') {
         return b.updatedAt.localeCompare(a.updatedAt);
       }
       return a.expiryDate.localeCompare(b.expiryDate);
     });
-  }, [items, activeFilter, searchQuery, sortBy, todayStr]);
+  }, [items, activeFilter, activeTag, searchQuery, sortBy, todayStr, categoryMap]);
 
   const defaultModalCategory: CategoryId =
-    activeFilter === 'subscription' ||
-    activeFilter === 'medicine' ||
-    activeFilter === 'fridge' ||
-    activeFilter === 'document'
+    activeFilter !== 'all' &&
+    activeFilter !== 'urgent' &&
+    activeFilter !== 'autorenew' &&
+    activeFilter !== 'archived'
       ? activeFilter
       : 'subscription';
 
@@ -232,8 +298,32 @@ export default function App() {
     setEditingItem(null);
   };
 
+  const handleAddCategory = (cat: CategoryMeta) => {
+    persistCustomCategories((prev) => [...prev, cat]);
+    toast.success(`已新增自定义分类「${cat.label}」`);
+  };
+
+  const handleDeleteCategory = (id: string) => {
+    const target = customCategories.find((c) => c.id === id);
+    persistCustomCategories((prev) => prev.filter((c) => c.id !== id));
+    if (activeFilter === id) setActiveFilter('all');
+    if (target) {
+      toast(`已移除分类「${target.label}」`, {
+        action: {
+          label: '撤销',
+          onClick: () => persistCustomCategories((prev) => [...prev, target]),
+        },
+      });
+    }
+  };
+
+  const handleSaveCustomTemplate = (tpl: QuickTemplate) => {
+    persistCustomTemplates((prev) => [tpl, ...prev]);
+    toast.success(`已存为我的模板「${tpl.name}」`);
+  };
+
   const handleExportSingleIcs = (item: ReminderItem) => {
-    const ics = buildIcsForItem(item);
+    const ics = buildIcsForItem(item, new Date(), categoryMap);
     const safeSlug = item.name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 24) || 'reminder';
     downloadIcsFile(ics, `keepfresh-${safeSlug}.ics`);
     toast.success(`已导出「${item.name}」日历文件`, {
@@ -241,7 +331,7 @@ export default function App() {
     });
   };
 
-  const handleRenewSubscription = (item: ReminderItem) => {
+  const handleRenewItem = (item: ReminderItem) => {
     const previousDate = item.expiryDate;
     const nextDate = advanceBillingDate(
       item.expiryDate,
@@ -315,7 +405,6 @@ export default function App() {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-
     const oldIndex = filteredItems.findIndex((i) => i.id === active.id);
     const newIndex = filteredItems.findIndex((i) => i.id === over.id);
     if (oldIndex < 0 || newIndex < 0) return;
@@ -347,10 +436,35 @@ export default function App() {
     toast.success('已载入 5 条演示示例');
   };
 
-  const handleImportItems = (incoming: ReminderItem[], mode: 'merge' | 'replace') => {
-    persistItems((prev) => (mode === 'merge' ? mergeImportedItems(prev, incoming) : incoming));
+  const handleImportBackup = (
+    payload: {
+      items: ReminderItem[];
+      customCategories: CategoryMeta[];
+      customTemplates: QuickTemplate[];
+    },
+    mode: 'merge' | 'replace',
+  ) => {
+    persistItems((prev) =>
+      mode === 'merge' ? mergeImportedItems(prev, payload.items) : payload.items,
+    );
+    if (payload.customCategories.length > 0 || mode === 'replace') {
+      persistCustomCategories((prev) =>
+        mode === 'merge'
+          ? mergeById(prev, payload.customCategories)
+          : payload.customCategories,
+      );
+    }
+    if (payload.customTemplates.length > 0 || mode === 'replace') {
+      persistCustomTemplates((prev) =>
+        mode === 'merge'
+          ? mergeById(prev, payload.customTemplates)
+          : payload.customTemplates,
+      );
+    }
     toast.success(
-      mode === 'merge' ? `已合并 ${incoming.length} 条记录` : `已恢复 ${incoming.length} 条记录`,
+      mode === 'merge'
+        ? `已安全合并 ${payload.items.length} 条记录`
+        : `已覆盖恢复 ${payload.items.length} 条记录`,
     );
   };
 
@@ -379,69 +493,81 @@ export default function App() {
       ? '全部有效提醒'
       : activeFilter === 'urgent'
         ? '7 天内临期与已过期'
-        : activeFilter === 'archived'
-          ? '已归档记录'
-          : CATEGORY_MAP[activeFilter].label;
+        : activeFilter === 'autorenew'
+          ? '自动扣费重点关注'
+          : activeFilter === 'archived'
+            ? '已归档记录'
+            : getCategoryMeta(activeFilter, categoryMap).label;
 
-  const isManualDrag = sortBy === 'manual' && !searchQuery.trim();
+  const isManualDrag = sortBy === 'manual' && !searchQuery.trim() && !activeTag;
 
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
         <div className="min-h-screen flex flex-col md:flex-row">
-          {/* Desktop Sidebar (260px fixed width, quiet chrome on 4px grid) */}
+          {/* macOS Sequoia Vibrancy Sidebar */}
           <aside
-            className="hidden md:flex md:w-[260px] shrink-0 flex-col border-r sticky top-0 h-screen"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="hidden md:flex md:w-[272px] shrink-0 flex-col border-r sticky top-0 h-screen apple-vibrancy"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
             {/* Brand */}
-            <div className="px-5 pt-5 pb-4 flex items-center gap-3">
+            <div className="px-5 pt-6 pb-4 flex items-center gap-3">
               <img
                 src="./favicon.svg"
                 alt="保鲜防忘图标"
-                className="w-8 h-8 rounded-[9px] shrink-0"
+                className="w-9 h-9 rounded-[10px] shrink-0 shadow-xs"
               />
               <div className="min-w-0">
                 <h1
-                  className="text-[15px] font-semibold tracking-[-0.015em] leading-tight"
+                  className="text-[16px] font-semibold tracking-[-0.02em] leading-tight"
                   style={{ color: 'var(--ink-1)' }}
                 >
                   保鲜防忘
                 </h1>
                 <p className="text-[11px] mt-0.5" style={{ color: 'var(--ink-3)' }}>
-                  KeepFresh · 家庭到期与续费
+                  KeepFresh · 智能生活提醒
                 </p>
               </div>
             </div>
 
-            {/* Primary CTA */}
-            <div className="px-4 pb-4">
-              <Button variant="primary" size="md" onClick={openAddModal} className="w-full justify-between px-3.5">
-                <span className="inline-flex items-center gap-2">
-                  <Plus className="w-4 h-4" strokeWidth={1.8} />
+            {/* Apple Primary Pill CTA */}
+            <div className="px-4 pb-5">
+              <Button
+                variant="primary"
+                size="md"
+                onClick={openAddModal}
+                className="w-full justify-between px-4 h-10"
+              >
+                <span className="inline-flex items-center gap-2 font-medium">
+                  <Plus className="w-4 h-4" strokeWidth={2.2} />
                   记一条提醒
                 </span>
-                <span className="text-[10px] font-mono opacity-65 px-1.5 py-0.5 rounded bg-black/10">
+                <span className="text-[10px] font-mono opacity-80 px-1.5 py-0.5 rounded-md bg-white/20">
                   N
                 </span>
               </Button>
             </div>
 
-            {/* Navigation */}
+            {/* Sidebar Navigation */}
             <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto" aria-label="主导航">
               <SidebarNavItem
                 active={activeView === 'list' && activeFilter === 'all'}
-                icon={<Layers className="w-4 h-4" strokeWidth={1.65} />}
-                label="全部有效提醒"
+                icon={
+                  <span className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white bg-[#1D1D1F] dark:bg-[#636366]">
+                    <Layers className="w-3.5 h-3.5" strokeWidth={2} />
+                  </span>
+                }
+                label="全部提醒"
                 count={summary.activeCount}
                 onClick={() => selectFilterAndShowList('all')}
               />
               <SidebarNavItem
                 active={activeView === 'list' && activeFilter === 'urgent'}
-                icon={<AlertTriangle className="w-4 h-4" strokeWidth={1.65} />}
+                icon={
+                  <span className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white bg-[#FF3B30]">
+                    <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} />
+                  </span>
+                }
                 label="7 天内临期"
                 count={summary.dueWithin7DaysCount}
                 highlight={summary.dueWithin7DaysCount > 0}
@@ -449,25 +575,39 @@ export default function App() {
               />
               <SidebarNavItem
                 active={activeView === 'insights'}
-                icon={<BarChart3 className="w-4 h-4" strokeWidth={1.65} />}
+                icon={
+                  <span className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white bg-[#0071E3]">
+                    <BarChart3 className="w-3.5 h-3.5" strokeWidth={2} />
+                  </span>
+                }
                 label="到期与花销洞察"
                 onClick={() => setActiveView('insights')}
               />
 
-              <div
-                className="pt-5 pb-1.5 px-3 text-[11px] font-medium"
-                style={{ color: 'var(--ink-3)' }}
-              >
-                按场景分类
+              {/* Dynamic Categories Header + Customize Trigger */}
+              <div className="pt-5 pb-1.5 px-2.5 flex items-center justify-between">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+                  我的分类（{allCategories.length}）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalOpen(true)}
+                  aria-label="自定义分类管理"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition-colors hover:bg-[var(--bg-tint)]"
+                  style={{ color: 'var(--brand-ink)' }}
+                >
+                  <Plus className="w-3 h-3" strokeWidth={2.2} />
+                  自定义
+                </button>
               </div>
 
-              {CATEGORY_LIST.map((cat) => (
+              {allCategories.map((cat) => (
                 <SidebarNavItem
                   key={cat.id}
                   active={activeView === 'list' && activeFilter === cat.id}
-                  icon={<CategoryIcon category={cat.id} className="w-4 h-4" />}
+                  icon={<AppleCategoryBadge icon={cat.icon} color={cat.color} size="xs" />}
                   label={cat.label}
-                  count={summary.countsByCategory[cat.id]}
+                  count={summary.countsByCategory[cat.id] ?? 0}
                   onClick={() => selectFilterAndShowList(cat.id)}
                 />
               ))}
@@ -475,15 +615,19 @@ export default function App() {
               <div className="pt-3">
                 <SidebarNavItem
                   active={activeView === 'list' && activeFilter === 'archived'}
-                  icon={<Archive className="w-4 h-4" strokeWidth={1.65} />}
-                  label="已用完 / 已归档"
+                  icon={
+                    <span className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white bg-[#8E8E93]">
+                      <Archive className="w-3.5 h-3.5" strokeWidth={2} />
+                    </span>
+                  }
+                  label="已完成 / 已归档"
                   count={summary.archivedCount}
                   onClick={() => selectFilterAndShowList('archived')}
                 />
               </div>
             </nav>
 
-            {/* Bottom Utility Actions */}
+            {/* Bottom Utility Dock */}
             <div
               className="p-3.5 border-t space-y-2"
               style={{ borderColor: 'var(--border-subtle)' }}
@@ -492,9 +636,9 @@ export default function App() {
                 variant="soft"
                 size="sm"
                 onClick={() => setCalendarModalOpen(true)}
-                className="w-full justify-start px-3 h-9"
+                className="w-full justify-start px-3.5 h-9"
               >
-                <CalendarPlus className="w-4 h-4" strokeWidth={1.65} />
+                <CalendarPlus className="w-4 h-4" strokeWidth={1.75} />
                 导出到系统日历 (.ics)
               </Button>
 
@@ -505,7 +649,7 @@ export default function App() {
                   onClick={() => setBackupModalOpen(true)}
                   className="h-9"
                 >
-                  <DatabaseBackup className="w-3.5 h-3.5" strokeWidth={1.65} />
+                  <DatabaseBackup className="w-3.5 h-3.5" strokeWidth={1.75} />
                   备份设置
                 </Button>
                 <Button
@@ -515,24 +659,20 @@ export default function App() {
                   className="h-9"
                 >
                   {theme === 'light' ? (
-                    <Moon className="w-3.5 h-3.5" strokeWidth={1.65} />
+                    <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
                   ) : (
-                    <Sun className="w-3.5 h-3.5" strokeWidth={1.65} />
+                    <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
                   )}
-                  {theme === 'light' ? '暗黑' : '浅色'}
+                  {theme === 'light' ? '深色' : '浅色'}
                 </Button>
               </div>
             </div>
           </aside>
 
-          {/* Mobile Sticky Header */}
+          {/* Mobile Translucent Apple Top Bar */}
           <header
-            className="md:hidden sticky top-0 z-30 border-b px-4 py-3 flex items-center justify-between gap-2"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
-              borderColor: 'var(--border-subtle)',
-              backdropFilter: 'blur(12px)',
-            }}
+            className="md:hidden sticky top-0 z-30 border-b px-4 py-3 flex items-center justify-between gap-2 apple-vibrancy"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <img
@@ -542,13 +682,13 @@ export default function App() {
               />
               <div className="min-w-0">
                 <div
-                  className="text-sm font-semibold tracking-[-0.01em] leading-tight"
+                  className="text-[15px] font-semibold tracking-[-0.02em] leading-tight"
                   style={{ color: 'var(--ink-1)' }}
                 >
                   保鲜防忘
                 </div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-3)' }}>
-                  本地离线 · 原生日历提醒
+                  离线单机 · 自定义分类
                 </div>
               </div>
             </div>
@@ -560,18 +700,26 @@ export default function App() {
                 aria-label="搜索记录"
                 onClick={() => setMobileSearchOpen((v) => !v)}
               >
-                <Search className="w-4 h-4" strokeWidth={1.65} />
+                <Search className="w-4 h-4" strokeWidth={1.8} />
               </Button>
               <Button
                 variant="secondary"
                 size="icon"
-                aria-label="切换明暗主题"
+                aria-label="自定义分类"
+                onClick={() => setCategoryModalOpen(true)}
+              >
+                <FolderPlus className="w-4 h-4" strokeWidth={1.8} />
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="切换明暗外观"
                 onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               >
                 {theme === 'light' ? (
-                  <Moon className="w-4 h-4" strokeWidth={1.65} />
+                  <Moon className="w-4 h-4" strokeWidth={1.8} />
                 ) : (
-                  <Sun className="w-4 h-4" strokeWidth={1.65} />
+                  <Sun className="w-4 h-4" strokeWidth={1.8} />
                 )}
               </Button>
             </div>
@@ -580,14 +728,14 @@ export default function App() {
           {/* Main Workspace */}
           <main className="flex-1 min-w-0 pb-24 md:pb-12">
             <div className="max-w-[1120px] mx-auto px-4 md:px-8 pt-4 md:pt-7 space-y-5">
-              {/* Mobile expandable search */}
+              {/* Mobile Search Drawer */}
               <AnimatePresence>
                 {mobileSearchOpen && (
                   <motion.div
                     initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.16, ease: EASE_OUT }}
+                    transition={APPLE_SPRING}
                     className="md:hidden relative"
                   >
                     <Search
@@ -601,13 +749,8 @@ export default function App() {
                         setSearchQuery(e.target.value);
                         setActiveView('list');
                       }}
-                      placeholder="搜索药品、食材、会员或存放位置"
-                      className="w-full pl-10 pr-9 py-2.5 rounded-xl border text-sm"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--ink-1)',
-                      }}
+                      placeholder="搜名称、分类、#标签或备注"
+                      className="apple-input w-full pl-10 pr-9 py-2.5 rounded-full text-sm"
                     />
                     {searchQuery && (
                       <button
@@ -624,128 +767,73 @@ export default function App() {
                 )}
               </AnimatePresence>
 
-              {/* Quiet Editorial Stat Strip (Pure numbers + comparison, zero filler icons) */}
+              {/* Apple Reminders Style 4-Tile Smart Summary Grid */}
               <section
-                aria-label="关键概览"
-                className="grid grid-cols-2 lg:grid-cols-3 gap-3.5"
+                aria-label="智能概览卡片"
+                className="grid grid-cols-2 lg:grid-cols-4 gap-3.5"
               >
-                <button
-                  type="button"
+                <AppleSmartTile
+                  icon={<CalendarClock className="w-4 h-4" strokeWidth={2} />}
+                  iconBg="#FF3B30"
+                  label="7 天内临期"
+                  value={String(summary.dueWithin7DaysCount)}
+                  sub={summary.overdueCount > 0 ? `含 ${summary.overdueCount} 项已过期` : '点击优先处理'}
+                  active={activeView === 'list' && activeFilter === 'urgent'}
                   onClick={() =>
                     selectFilterAndShowList(activeFilter === 'urgent' ? 'all' : 'urgent')
                   }
-                  className="surface-card text-left rounded-[16px] p-4 md:p-5 cursor-pointer transition-[transform,border-color] duration-150 ease-out active:scale-[0.99]"
-                  style={{
-                    backgroundColor:
-                      summary.dueWithin7DaysCount > 0 ? 'var(--danger-bg)' : 'var(--bg-surface)',
-                    borderColor:
-                      summary.dueWithin7DaysCount > 0
-                        ? 'var(--danger-border)'
-                        : 'var(--border-subtle)',
-                  }}
-                >
-                  <div
-                    className="text-xs font-medium"
-                    style={{
-                      color:
-                        summary.dueWithin7DaysCount > 0 ? 'var(--danger-ink)' : 'var(--ink-3)',
-                    }}
-                  >
-                    7 天内临期
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1.5">
-                    <span
-                      className="text-[28px] md:text-[32px] font-semibold leading-none tabular-nums tracking-[-0.03em]"
-                      style={{
-                        color:
-                          summary.dueWithin7DaysCount > 0 ? 'var(--danger-ink)' : 'var(--ink-1)',
-                      }}
-                    >
-                      {summary.dueWithin7DaysCount}
-                    </span>
-                    <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
-                      项
-                    </span>
-                  </div>
-                  <div className="mt-1.5 text-[11px] tabular-nums" style={{ color: 'var(--ink-3)' }}>
-                    {summary.overdueCount > 0
-                      ? `其中 ${summary.overdueCount} 项已过期，建议优先处理`
-                      : summary.dueWithin7DaysCount > 0
-                        ? '点击仅查看临期事项'
-                        : '近一周暂无到期压力'}
-                  </div>
-                </button>
+                />
 
-                <button
-                  type="button"
-                  onClick={() => selectFilterAndShowList('subscription')}
-                  className="surface-card text-left rounded-[16px] p-4 md:p-5 cursor-pointer transition-[transform,border-color] duration-150 ease-out active:scale-[0.99]"
-                >
-                  <div className="text-xs font-medium" style={{ color: 'var(--ink-3)' }}>
-                    月均会员花销
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span
-                      className="text-[28px] md:text-[32px] font-semibold leading-none tabular-nums tracking-[-0.03em]"
-                      style={{ color: 'var(--ink-1)' }}
-                    >
-                      ¥{summary.monthlySubscriptionSpend.toFixed(0)}
-                    </span>
-                    <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
-                      /月
-                    </span>
-                  </div>
-                  <div className="mt-1.5 text-[11px] tabular-nums" style={{ color: 'var(--ink-3)' }}>
-                    折合全年约 ¥{summary.yearlySubscriptionSpend.toFixed(0)}
-                  </div>
-                </button>
+                <AppleSmartTile
+                  icon={<Wallet className="w-4 h-4" strokeWidth={2} />}
+                  iconBg="#0071E3"
+                  label="月均周期花销"
+                  value={`¥${summary.monthlySubscriptionSpend.toFixed(0)}`}
+                  sub={
+                    summary.hasForeignCurrency
+                      ? `年约 ¥${summary.yearlySubscriptionSpend.toFixed(0)}（含外币参考）`
+                      : `折合全年约 ¥${summary.yearlySubscriptionSpend.toFixed(0)}`
+                  }
+                  active={activeView === 'insights'}
+                  onClick={() => setActiveView(activeView === 'insights' ? 'list' : 'insights')}
+                />
 
-                <div className="hidden lg:flex flex-col justify-between surface-card rounded-[16px] p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium" style={{ color: 'var(--ink-3)' }}>
-                      有效托管总数
-                    </span>
-                    {summary.autoRenewSoonCount > 0 && (
-                      <span
-                        className="text-[11px] font-medium px-2 py-0.5 rounded-md border"
-                        style={{
-                          backgroundColor: 'var(--warn-bg)',
-                          borderColor: 'var(--warn-border)',
-                          color: 'var(--warn-ink)',
-                        }}
-                      >
-                        {summary.autoRenewSoonCount} 项将自动扣费
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1.5">
-                    <span
-                      className="text-[32px] font-semibold leading-none tabular-nums tracking-[-0.03em]"
-                      style={{ color: 'var(--ink-1)' }}
-                    >
-                      {summary.activeCount}
-                    </span>
-                    <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
-                      条进行中
-                    </span>
-                  </div>
-                  <div className="mt-1.5 text-[11px] tabular-nums" style={{ color: 'var(--ink-3)' }}>
-                    涵盖会员 {summary.countsByCategory.subscription} · 药箱{' '}
-                    {summary.countsByCategory.medicine} · 冰箱 {summary.countsByCategory.fridge} ·
-                    证件 {summary.countsByCategory.document}
-                  </div>
-                </div>
+                <AppleSmartTile
+                  icon={<RefreshCw className="w-4 h-4" strokeWidth={2} />}
+                  iconBg="#FF9500"
+                  label="自动扣费"
+                  value={String(summary.autoRenewActiveCount)}
+                  sub={
+                    summary.autoRenewSoonCount > 0
+                      ? `${summary.autoRenewSoonCount} 项 7 天内扣费`
+                      : '防忘退订重点监控'
+                  }
+                  active={activeView === 'list' && activeFilter === 'autorenew'}
+                  onClick={() =>
+                    selectFilterAndShowList(activeFilter === 'autorenew' ? 'all' : 'autorenew')
+                  }
+                />
+
+                <AppleSmartTile
+                  icon={<Layers className="w-4 h-4" strokeWidth={2} />}
+                  iconBg="#34C759"
+                  label="全部有效"
+                  value={String(summary.activeCount)}
+                  sub={`${allCategories.length} 个分类 · 已归档 ${summary.archivedCount}`}
+                  active={activeView === 'list' && activeFilter === 'all'}
+                  onClick={() => selectFilterAndShowList('all')}
+                />
               </section>
 
-              {/* Subtle Demo Strip */}
+              {/* Demo Strip */}
               {demoCount > 0 && (
                 <div
-                  className="surface-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="apple-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                   style={{ color: 'var(--ink-2)' }}
                 >
                   <span>
-                    当前包含 <strong className="font-semibold">{demoCount} 条示例数据</strong>
-                    ，方便体验倒计时、图表洞察与日历导出
+                    当前含 <strong className="font-semibold">{demoCount} 条示例</strong>
+                    ，方便体验倒计时环、趋势洞察与自定义分类
                   </span>
                   <Button variant="ghost" size="xs" onClick={handleClearDemo}>
                     一键清空示例
@@ -753,7 +841,7 @@ export default function App() {
                 </div>
               )}
 
-              {/* Mobile Horizontal Category Pills */}
+              {/* Mobile Horizontal Dynamic Category Pills + Add Category */}
               {activeView === 'list' && (
                 <div className="md:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                   <MobilePill
@@ -761,28 +849,32 @@ export default function App() {
                     label={`全部 ${summary.activeCount}`}
                     onClick={() => setActiveFilter('all')}
                   />
-                  {CATEGORY_LIST.map((cat) => (
+                  {allCategories.map((cat) => (
                     <MobilePill
                       key={cat.id}
                       active={activeFilter === cat.id}
-                      label={`${cat.shortLabel} ${summary.countsByCategory[cat.id]}`}
+                      label={`${cat.shortLabel} ${summary.countsByCategory[cat.id] ?? 0}`}
                       onClick={() => setActiveFilter(cat.id)}
                     />
                   ))}
-                  <MobilePill
-                    active={activeFilter === 'archived'}
-                    label={`已归档 ${summary.archivedCount}`}
-                    onClick={() => setActiveFilter('archived')}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setCategoryModalOpen(true)}
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer active:scale-[0.95] transition-transform"
+                    style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-ink)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    分类
+                  </button>
                 </div>
               )}
 
-              {/* Main Toolbar: Title + View Segmented Switcher + Search + Sort */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              {/* Main Toolbar: Heading + Apple Spring Segmented Switcher + Search + Sort */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0">
                   <div className="flex items-baseline gap-2 min-w-0">
                     <h2
-                      className="text-base md:text-[18px] font-semibold tracking-[-0.015em] truncate"
+                      className="text-[18px] md:text-[20px] font-semibold tracking-[-0.025em] truncate"
                       style={{ color: 'var(--ink-1)' }}
                     >
                       {activeView === 'insights' ? '到期与花销洞察' : currentHeading}
@@ -797,13 +889,10 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Motion shared-element view switcher */}
+                  {/* Apple Spring Segmented Control */}
                   <div
-                    className="inline-flex items-center p-0.5 rounded-[10px] border shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-tint)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
+                    className="inline-flex items-center p-[3px] rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--bg-tint)' }}
                   >
                     {(
                       [
@@ -818,23 +907,21 @@ export default function App() {
                           key={tab.id}
                           type="button"
                           onClick={() => setActiveView(tab.id)}
-                          className="relative px-2.5 py-1 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          style={{
-                            color: active ? 'var(--ink-1)' : 'var(--ink-3)',
-                          }}
+                          className="relative px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          style={{ color: active ? 'var(--ink-1)' : 'var(--ink-3)' }}
                         >
                           {active && (
                             <motion.span
-                              layoutId="kf-view-pill"
-                              transition={{ duration: 0.2, ease: EASE_OUT }}
-                              className="absolute inset-0 rounded-[8px] border shadow-xs"
+                              layoutId="kf-apple-segmented"
+                              transition={APPLE_SPRING}
+                              className="absolute inset-0 rounded-full"
                               style={{
                                 backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-subtle)',
+                                boxShadow: 'var(--shadow-pill)',
                               }}
                             />
                           )}
-                          <Icon className="w-3.5 h-3.5 relative z-10" strokeWidth={1.65} />
+                          <Icon className="w-3.5 h-3.5 relative z-10" strokeWidth={1.75} />
                           <span className="relative z-10">{tab.label}</span>
                         </button>
                       );
@@ -846,7 +933,7 @@ export default function App() {
                   <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                     <div className="hidden md:block relative w-60">
                       <Search
-                        className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+                        className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2"
                         style={{ color: 'var(--ink-3)' }}
                       />
                       <input
@@ -854,13 +941,8 @@ export default function App() {
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="搜索名称或备注"
-                        className="w-full pl-8 pr-8 py-1.5 rounded-[10px] border text-xs"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--ink-1)',
-                        }}
+                        placeholder="搜索名称、#标签或备注"
+                        className="apple-input w-full pl-9 pr-8 py-1.5 rounded-full text-xs"
                       />
                       {!searchQuery && (
                         <span className="kbd-cap absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -870,21 +952,16 @@ export default function App() {
                     </div>
 
                     <span className="sm:hidden text-xs" style={{ color: 'var(--ink-3)' }}>
-                      排序方式
+                      排序
                     </span>
                     <select
                       aria-label="排序方式"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as SortKey)}
-                      className="px-2.5 py-1.5 rounded-[10px] border text-xs font-medium cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--ink-2)',
-                      }}
+                      className="apple-input px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
                     >
                       <option value="expiry">按到期最近</option>
-                      <option value="price">按费用最高</option>
+                      <option value="price">按月均费用最高</option>
                       <option value="manual">手动拖拽排序</option>
                       <option value="updated">按最近修改</option>
                     </select>
@@ -892,14 +969,47 @@ export default function App() {
                 )}
               </div>
 
-              {/* Manual Drag Hint */}
+              {/* Active Tag Filter Pills (appears cleanly whenever user adds tags) */}
+              {activeView === 'list' && allActiveTags.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTag(null)}
+                    className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: activeTag === null ? 'var(--brand-soft)' : 'var(--bg-tint)',
+                      color: activeTag === null ? 'var(--brand-ink)' : 'var(--ink-3)',
+                    }}
+                  >
+                    全部标签
+                  </button>
+                  {allActiveTags.map((tag) => {
+                    const selected = activeTag === tag;
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setActiveTag(selected ? null : tag)}
+                        className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: selected ? 'var(--cta-bg)' : 'var(--bg-tint)',
+                          color: selected ? 'var(--cta-ink)' : 'var(--ink-2)',
+                        }}
+                      >
+                        #{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {activeView === 'list' && sortBy === 'manual' && (
                 <p className="text-xs -mt-2" style={{ color: 'var(--ink-3)' }}>
-                  按住卡片左上角把手即可上下拖拽调整顺序，松手后自动保存在本机
+                  按住卡片左上角把手即可拖拽调整优先级顺序，松手后自动保存在本机
                 </p>
               )}
 
-              {/* Content Body */}
+              {/* Content View */}
               {!hydrated ? (
                 <div className="py-16 text-center text-sm" style={{ color: 'var(--ink-3)' }}>
                   正在加载本机记录…
@@ -907,14 +1017,14 @@ export default function App() {
               ) : activeView === 'insights' ? (
                 <motion.div
                   key="insights"
-                  initial={{ opacity: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  transition={APPLE_SPRING}
                 >
                   <Suspense
                     fallback={
                       <div
-                        className="surface-card rounded-[18px] p-10 text-center text-xs"
+                        className="apple-card rounded-[20px] p-10 text-center text-xs"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         正在绘制趋势图表…
@@ -935,27 +1045,34 @@ export default function App() {
                   </Suspense>
                 </motion.div>
               ) : filteredItems.length === 0 ? (
-                <div className="surface-card rounded-[18px] p-10 text-center space-y-3">
+                <div className="apple-card rounded-[22px] p-10 text-center space-y-3">
                   <div className="text-base font-semibold" style={{ color: 'var(--ink-1)' }}>
-                    {searchQuery ? '没有找到匹配的记录' : '这里暂时还是空的'}
+                    {searchQuery || activeTag ? '没有找到匹配的记录' : '这里暂时还是空的'}
                   </div>
                   <p
                     className="text-xs max-w-sm mx-auto leading-relaxed"
                     style={{ color: 'var(--ink-3)' }}
                   >
-                    {searchQuery
-                      ? '换个关键词试试，或切回「全部有效提醒」查看所有条目。'
-                      : '挑一个常用生活模板（如鲜牛奶、布洛芬、iCloud 续费或驾照换证），3 秒即可建立第一条到期提醒。'}
+                    {searchQuery || activeTag
+                      ? '换个关键词或清空标签筛选试试。'
+                      : '你可以套用模板、按生产日期自动算保质期，或者创建自己的专属生活分类。'}
                   </p>
                   <div className="pt-1 flex items-center justify-center gap-2">
-                    {searchQuery ? (
-                      <Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>
-                        清空搜索词
+                    {searchQuery || activeTag ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setActiveTag(null);
+                        }}
+                      >
+                        清空筛选条件
                       </Button>
                     ) : (
                       <Button variant="primary" size="md" onClick={openAddModal}>
                         <Plus className="w-4 h-4" />
-                        用常用模板记一条
+                        记一条新提醒
                       </Button>
                     )}
                   </div>
@@ -979,9 +1096,10 @@ export default function App() {
                           key={item.id}
                           item={item}
                           todayStr={todayStr}
+                          categoryMap={categoryMap}
                           draggable
                           onExportIcs={handleExportSingleIcs}
-                          onRenew={handleRenewSubscription}
+                          onRenew={handleRenewItem}
                           onToggleArchive={handleToggleArchive}
                           onEdit={(target) => {
                             setEditingItem(target);
@@ -1003,8 +1121,9 @@ export default function App() {
                       key={item.id}
                       item={item}
                       todayStr={todayStr}
+                      categoryMap={categoryMap}
                       onExportIcs={handleExportSingleIcs}
-                      onRenew={handleRenewSubscription}
+                      onRenew={handleRenewItem}
                       onToggleArchive={handleToggleArchive}
                       onEdit={(target) => {
                         setEditingItem(target);
@@ -1018,20 +1137,16 @@ export default function App() {
             </div>
           </main>
 
-          {/* Mobile Fixed Bottom App Tab Bar */}
+          {/* Mobile Translucent Apple Tab Bar */}
           <nav
             aria-label="移动端底部导航"
-            className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t px-2 pt-1.5 safe-bottom grid grid-cols-4 gap-1"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--bg-surface) 95%, transparent)',
-              borderColor: 'var(--border-subtle)',
-              backdropFilter: 'blur(14px)',
-            }}
+            className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t px-2 pt-1.5 safe-bottom grid grid-cols-4 gap-1 apple-vibrancy"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
             <button
               type="button"
               onClick={() => selectFilterAndShowList('all')}
-              className="flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-medium cursor-pointer active:scale-[0.95] transition-transform duration-150"
+              className="flex flex-col items-center justify-center py-1 rounded-2xl text-[11px] font-medium cursor-pointer active:scale-[0.92] transition-transform duration-150"
               style={{
                 color:
                   activeView === 'list' && activeFilter !== 'archived'
@@ -1039,21 +1154,21 @@ export default function App() {
                     : 'var(--ink-3)',
               }}
             >
-              <Home className="w-5 h-5 mb-0.5" strokeWidth={1.65} />
+              <Home className="w-5 h-5 mb-0.5" strokeWidth={1.8} />
               总览
             </button>
 
             <button
               type="button"
               onClick={openAddModal}
-              className="flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-semibold cursor-pointer active:scale-[0.95] transition-transform duration-150"
+              className="flex flex-col items-center justify-center py-1 rounded-2xl text-[11px] font-semibold cursor-pointer active:scale-[0.92] transition-transform duration-150"
               style={{ color: 'var(--brand)' }}
             >
               <span
                 className="w-7 h-7 rounded-full flex items-center justify-center -mt-1 mb-0.5 shadow-sm"
                 style={{ backgroundColor: 'var(--cta-bg)', color: 'var(--cta-ink)' }}
               >
-                <Plus className="w-4 h-4" strokeWidth={2} />
+                <Plus className="w-4 h-4" strokeWidth={2.2} />
               </span>
               快捷记
             </button>
@@ -1061,29 +1176,34 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCalendarModalOpen(true)}
-              className="flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-medium cursor-pointer active:scale-[0.95] transition-transform duration-150"
+              className="flex flex-col items-center justify-center py-1 rounded-2xl text-[11px] font-medium cursor-pointer active:scale-[0.92] transition-transform duration-150"
               style={{ color: 'var(--ink-2)' }}
             >
-              <CalendarPlus className="w-5 h-5 mb-0.5" strokeWidth={1.65} />
+              <CalendarPlus className="w-5 h-5 mb-0.5" strokeWidth={1.8} />
               导日历
             </button>
 
             <button
               type="button"
               onClick={() => setBackupModalOpen(true)}
-              className="flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-medium cursor-pointer active:scale-[0.95] transition-transform duration-150"
+              className="flex flex-col items-center justify-center py-1 rounded-2xl text-[11px] font-medium cursor-pointer active:scale-[0.92] transition-transform duration-150"
               style={{ color: 'var(--ink-2)' }}
             >
-              <DatabaseBackup className="w-5 h-5 mb-0.5" strokeWidth={1.65} />
+              <DatabaseBackup className="w-5 h-5 mb-0.5" strokeWidth={1.8} />
               备份
             </button>
           </nav>
 
-          {/* Accessible Radix Modals */}
+          {/* Modals */}
           <AddEditModal
             open={addModalOpen}
             editingItem={editingItem}
             defaultCategory={defaultModalCategory}
+            categories={allCategories}
+            categoryMap={categoryMap}
+            customTemplates={customTemplates}
+            onOpenCategoryManager={() => setCategoryModalOpen(true)}
+            onSaveCustomTemplate={handleSaveCustomTemplate}
             onClose={() => {
               setAddModalOpen(false);
               setEditingItem(null);
@@ -1092,13 +1212,23 @@ export default function App() {
             onDelete={handleDeleteItem}
           />
 
+          <CategoryManagerModal
+            open={categoryModalOpen}
+            categories={allCategories}
+            onClose={() => setCategoryModalOpen(false)}
+            onAddCategory={handleAddCategory}
+            onDeleteCategory={handleDeleteCategory}
+          />
+
           <CalendarModal
             open={calendarModalOpen}
             items={items}
+            categories={allCategories}
+            categoryMap={categoryMap}
             onClose={() => setCalendarModalOpen(false)}
             onExportSuccess={(count) =>
               toast.success(`已打包导出 ${count} 条到期提醒 (.ics)`, {
-                description: '双击或用手机系统日历打开即可生效',
+                description: '点开下载文件即可写入系统原生闹钟日历',
               })
             }
           />
@@ -1106,17 +1236,18 @@ export default function App() {
           <BackupModal
             open={backupModalOpen}
             items={items}
+            customCategories={customCategories}
+            customTemplates={customTemplates}
             theme={theme}
             canInstallPwa={Boolean(installPrompt)}
             onTriggerInstallPwa={() => void handleTriggerInstall()}
             onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-            onImportItems={handleImportItems}
+            onImportBackup={handleImportBackup}
             onClearDemoItems={handleClearDemo}
             onRestoreDemoItems={handleRestoreDemo}
             onClose={() => setBackupModalOpen(false)}
           />
 
-          {/* Emil Kowalski's Sonner Toast Stack */}
           <Toaster
             position="bottom-center"
             theme={theme}
@@ -1127,6 +1258,64 @@ export default function App() {
         </div>
       </TooltipProvider>
     </MotionConfig>
+  );
+}
+
+function AppleSmartTile({
+  icon,
+  iconBg,
+  label,
+  value,
+  sub,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  iconBg: string;
+  label: string;
+  value: string;
+  sub: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="apple-card-interactive text-left rounded-[20px] p-4 cursor-pointer active:scale-[0.97]"
+      style={{
+        boxShadow: active
+          ? `0 0 0 2px ${iconBg}, var(--shadow-card)`
+          : undefined,
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="w-8 h-8 rounded-full inline-flex items-center justify-center text-white shrink-0"
+          style={{
+            backgroundColor: iconBg,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28)',
+          }}
+        >
+          {icon}
+        </span>
+        <span
+          className="text-[26px] md:text-[30px] font-bold leading-none tabular-nums tracking-[-0.03em]"
+          style={{ color: 'var(--ink-1)' }}
+        >
+          {value}
+        </span>
+      </div>
+      <div
+        className="mt-3 text-[13px] font-semibold tracking-[-0.01em]"
+        style={{ color: 'var(--ink-1)' }}
+      >
+        {label}
+      </div>
+      <div className="mt-0.5 text-[11px] truncate tabular-nums" style={{ color: 'var(--ink-3)' }}>
+        {sub}
+      </div>
+    </button>
   );
 }
 
@@ -1149,32 +1338,27 @@ function SidebarNavItem({
     <button
       type="button"
       onClick={onClick}
-      className="relative w-full h-9 px-3 rounded-[10px] text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors duration-150"
+      className="relative w-full h-10 px-2.5 rounded-[12px] text-[13px] font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors duration-150 active:scale-[0.98]"
       style={{
-        color: active ? 'var(--brand-ink)' : 'var(--ink-2)',
+        color: active ? 'var(--brand-ink)' : 'var(--ink-1)',
       }}
     >
       {active && (
         <motion.span
-          layoutId="kf-sidebar-active"
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-          className="absolute inset-0 rounded-[10px]"
+          layoutId="kf-apple-sidebar"
+          transition={APPLE_SPRING}
+          className="absolute inset-0 rounded-[12px]"
           style={{ backgroundColor: 'var(--brand-soft)' }}
         />
       )}
       <span className="relative z-10 flex items-center gap-2.5 min-w-0 truncate">
-        <span className="shrink-0 opacity-85">{icon}</span>
+        {icon}
         <span className="truncate">{label}</span>
       </span>
       {typeof count === 'number' && (
         <span
-          className="relative z-10 text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-md"
+          className="relative z-10 text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded-full"
           style={{
-            backgroundColor: highlight
-              ? 'var(--danger-bg)'
-              : active
-                ? 'var(--bg-surface)'
-                : 'transparent',
             color: highlight
               ? 'var(--danger-ink)'
               : active
@@ -1202,11 +1386,11 @@ function MobilePill({
     <button
       type="button"
       onClick={onClick}
-      className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer tabular-nums transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96]"
+      className="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer tabular-nums transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.94]"
       style={{
         backgroundColor: active ? 'var(--cta-bg)' : 'var(--bg-surface)',
-        borderColor: active ? 'var(--cta-bg)' : 'var(--border-subtle)',
-        color: active ? 'var(--cta-ink)' : 'var(--ink-2)',
+        color: active ? 'var(--cta-ink)' : 'var(--ink-1)',
+        boxShadow: active ? '0 2px 8px rgba(0,113,227,0.25)' : 'var(--shadow-pill)',
       }}
     >
       {label}

@@ -75,4 +75,51 @@ describe('storage backup validation & merge', () => {
       }
     }
   });
+
+  it('round-trips v2 backups with custom categories/templates and remains compatible with v1', () => {
+    const v2 = createBackupPayload(
+      [baseItem],
+      new Date('2026-12-21T00:00:00.000Z'),
+      [
+        {
+          id: 'custom-skin',
+          label: '美妆护肤',
+          shortLabel: '护肤',
+          icon: 'sparkles',
+          color: 'pink',
+          defaultRemindDays: [14, 3],
+          doneActionLabel: '已空瓶',
+        },
+      ],
+      [
+        {
+          id: 'ctpl-1',
+          name: '防晒霜（开封）',
+          category: 'custom-skin',
+          defaultDaysFromNow: 180,
+          remindDaysBefore: [14, 3],
+          isCustom: true,
+        },
+      ],
+    );
+    const parsedV2 = parseAndValidateBackup(JSON.stringify(v2));
+    expect(parsedV2.ok).toBe(true);
+    if (parsedV2.ok) {
+      expect(parsedV2.customCategories).toHaveLength(1);
+      expect(parsedV2.customTemplates).toHaveLength(1);
+    }
+
+    const v1Json = JSON.stringify({
+      app: 'keepfresh',
+      version: 1,
+      exportedAt: '2026-12-21T00:00:00.000Z',
+      items: [baseItem],
+    });
+    const parsedV1 = parseAndValidateBackup(v1Json);
+    expect(parsedV1.ok).toBe(true);
+    if (parsedV1.ok) {
+      expect(parsedV1.items).toHaveLength(1);
+      expect(parsedV1.customCategories).toEqual([]);
+    }
+  });
 });

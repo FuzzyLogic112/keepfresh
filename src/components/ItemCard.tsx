@@ -10,20 +10,27 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { CATEGORY_MAP, type ReminderItem, type UrgencyLevel } from '../types/item';
 import {
+  getCategoryMeta,
+  type CategoryMeta,
+  type ReminderItem,
+  type UrgencyLevel,
+} from '../types/item';
+import {
+  formatMoney,
   getCycleLabel,
   getDaysRemaining,
   getFreshnessPercent,
   getUrgencyLevel,
 } from '../utils/dateCalc';
-import { CategoryIcon } from './CategoryIcon';
+import { AppleCategoryBadge } from './CategoryIcon';
 import { Button } from './ui/button';
 import { Tooltip } from './ui/tooltip';
 
 interface ItemCardProps {
   item: ReminderItem;
   todayStr: string;
+  categoryMap: Record<string, CategoryMeta>;
   draggable?: boolean;
   onExportIcs: (item: ReminderItem) => void;
   onRenew: (item: ReminderItem) => void;
@@ -38,30 +45,26 @@ function getUrgencyStyle(level: UrgencyLevel) {
     case 'urgent':
       return {
         bg: 'var(--danger-bg)',
-        border: 'var(--danger-border)',
         ink: 'var(--danger-ink)',
-        bar: 'var(--danger-bar)',
+        ring: 'var(--danger-bar)',
       };
     case 'soon':
       return {
         bg: 'var(--warn-bg)',
-        border: 'var(--warn-border)',
         ink: 'var(--warn-ink)',
-        bar: 'var(--warn-bar)',
+        ring: 'var(--warn-bar)',
       };
     case 'healthy':
       return {
         bg: 'var(--ok-bg)',
-        border: 'var(--ok-border)',
         ink: 'var(--ok-ink)',
-        bar: 'var(--ok-bar)',
+        ring: 'var(--ok-bar)',
       };
     case 'archived':
       return {
         bg: 'var(--muted-bg)',
-        border: 'var(--muted-border)',
         ink: 'var(--muted-ink)',
-        bar: 'var(--muted-ink)',
+        ring: 'var(--muted-ink)',
       };
   }
 }
@@ -69,6 +72,7 @@ function getUrgencyStyle(level: UrgencyLevel) {
 export function ItemCard({
   item,
   todayStr,
+  categoryMap,
   draggable = false,
   onExportIcs,
   onRenew,
@@ -88,21 +92,28 @@ export function ItemCard({
   const days = getDaysRemaining(item.expiryDate, todayStr);
   const urgency = getUrgencyLevel(days, item.status);
   const style = getUrgencyStyle(urgency);
-  const categoryMeta = CATEGORY_MAP[item.category];
+  const categoryMeta = getCategoryMeta(item.category, categoryMap);
   const progressPct = getFreshnessPercent(item, days);
 
-  const stampMain =
+  const canRenew = item.status === 'active' && (Boolean(item.cycle) || item.category === 'subscription');
+
+  // Apple Watch / Health radial ring geometry
+  const radius = 25;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - progressPct / 100);
+
+  const ringValue =
     item.status === 'archived'
-      ? '归档'
+      ? '完成'
       : days < 0
-        ? `${Math.abs(days)}`
+        ? `-${Math.abs(days)}`
         : days === 0
           ? '今天'
           : `${days}`;
 
-  const stampSub =
+  const ringCaption =
     item.status === 'archived'
-      ? '已结束'
+      ? '已归档'
       : days < 0
         ? '已过期天'
         : days === 0
@@ -114,7 +125,7 @@ export function ItemCard({
         transform: CSS.Transform.toString(transform),
         transition,
         zIndex: isDragging ? 20 : undefined,
-        opacity: isDragging ? 0.92 : 1,
+        opacity: isDragging ? 0.94 : 1,
       }
     : undefined;
 
@@ -122,55 +133,48 @@ export function ItemCard({
     <motion.article
       ref={setNodeRef}
       layout={!draggable}
-      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       style={dragStyle}
-      className="surface-card group relative flex flex-col justify-between rounded-[16px] overflow-hidden transition-[border-color,box-shadow] duration-150 ease-out hover:border-[var(--border-strong)]"
+      className="apple-card-interactive relative flex flex-col justify-between rounded-[20px] overflow-hidden"
     >
-      {/* Top body */}
-      <div className="p-4 pb-3 flex items-start justify-between gap-3.5">
+      {/* Card Content */}
+      <div className="p-4 sm:p-5 pb-3.5 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          {/* Category metadata line — quiet chrome, uniform stroke */}
-          <div className="flex flex-wrap items-center gap-2 mb-2">
+          {/* Category Badge + Status Pills */}
+          <div className="flex flex-wrap items-center gap-2 mb-2.5">
             {draggable && (
               <button
                 type="button"
                 aria-label={`拖拽排序 ${item.name}`}
-                className="p-0.5 -ml-1 rounded text-[var(--ink-3)] hover:text-[var(--ink-1)] cursor-grab active:cursor-grabbing"
+                className="p-1 -ml-1.5 rounded-full text-[var(--ink-3)] hover:text-[var(--ink-1)] hover:bg-[var(--bg-tint)] cursor-grab active:cursor-grabbing"
                 {...attributes}
                 {...listeners}
               >
-                <GripVertical className="w-4 h-4" strokeWidth={1.65} />
+                <GripVertical className="w-4 h-4" strokeWidth={1.75} />
               </button>
             )}
 
-            <span
-              className="inline-flex items-center gap-1.5 text-xs font-medium"
-              style={{ color: 'var(--ink-3)' }}
-            >
-              <CategoryIcon category={item.category} className="w-3.5 h-3.5" />
+            <AppleCategoryBadge icon={categoryMeta.icon} color={categoryMeta.color} size="xs" />
+
+            <span className="text-xs font-medium" style={{ color: 'var(--ink-2)' }}>
               {categoryMeta.label}
             </span>
 
-            {item.category === 'subscription' && item.autoRenew && item.status === 'active' && (
+            {item.autoRenew && item.status === 'active' && (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border"
+                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
                 style={{
                   backgroundColor: 'var(--warn-bg)',
-                  borderColor: 'var(--warn-border)',
                   color: 'var(--warn-ink)',
                 }}
               >
-                <span
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: 'var(--warn-bar)' }}
-                />
                 自动扣费
               </span>
             )}
 
             {item.isDemo && (
               <span
-                className="text-[11px] px-1.5 py-0.5 rounded-md"
+                className="text-[11px] px-2 py-0.5 rounded-full"
                 style={{
                   backgroundColor: 'var(--bg-tint)',
                   color: 'var(--ink-3)',
@@ -181,34 +185,55 @@ export function ItemCard({
             )}
           </div>
 
-          {/* Item title — medium-semibold weight, clean tracking */}
+          {/* Item Title */}
           <h3
-            className={`text-[15.5px] font-semibold tracking-[-0.01em] leading-snug break-words ${
-              item.status === 'archived' ? 'line-through opacity-60' : ''
+            className={`text-[16px] font-semibold tracking-[-0.02em] leading-snug break-words ${
+              item.status === 'archived' ? 'line-through opacity-55' : ''
             }`}
             style={{ color: 'var(--ink-1)' }}
           >
             {item.name}
           </h3>
 
-          {/* Exact date & subscription price */}
+          {/* Meta: Expiry + Cost + Reminder Time */}
           <div
             className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums"
             style={{ color: 'var(--ink-2)' }}
           >
             <span>到期 {item.expiryDate}</span>
-            {item.category === 'subscription' &&
-              typeof item.price === 'number' &&
-              item.price > 0 && (
-                <span className="font-semibold" style={{ color: 'var(--ink-1)' }}>
-                  ¥{item.price} / {getCycleLabel(item.cycle, item.customCycleDays)}
-                </span>
-              )}
+            {typeof item.price === 'number' && item.price > 0 && (
+              <span className="font-semibold" style={{ color: 'var(--ink-1)' }}>
+                {formatMoney(item.price, item.currency ?? 'CNY')}
+                {item.cycle ? ` / ${getCycleLabel(item.cycle, item.customCycleDays)}` : ''}
+              </span>
+            )}
+            {item.remindTime && item.remindTime !== '09:00' && (
+              <span style={{ color: 'var(--ink-3)' }}>提醒 {item.remindTime}</span>
+            )}
           </div>
 
+          {/* Custom Tags */}
+          {item.tags && item.tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {item.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="text-[11px] px-2 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--bg-tint)',
+                    color: 'var(--ink-2)',
+                  }}
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Notes */}
           {item.notes && (
             <p
-              className="mt-1.5 text-xs leading-relaxed line-clamp-2 max-w-[54ch]"
+              className="mt-2 text-xs leading-relaxed line-clamp-2 max-w-[52ch]"
               style={{ color: 'var(--ink-3)' }}
             >
               {item.notes}
@@ -216,75 +241,77 @@ export function ItemCard({
           )}
         </div>
 
-        {/* Signature Tear-Off Calendar Countdown Stamp */}
-        <div
-          className="shrink-0 w-[76px] rounded-[12px] border overflow-hidden text-center flex flex-col"
-          style={{
-            backgroundColor: style.bg,
-            borderColor: style.border,
-            color: style.ink,
-          }}
-        >
-          <div
-            aria-hidden="true"
-            className="h-1.5 w-full"
-            style={{ backgroundColor: style.bar }}
-          />
-          <div className="px-2 py-2 flex flex-col items-center justify-center">
-            <span
-              className={`font-semibold leading-none tabular-nums tracking-[-0.03em] ${
-                stampMain.length > 2 ? 'text-[17px] py-1' : 'text-[26px]'
-              }`}
+        {/* Apple Health / Activity Radial Countdown Ring */}
+        <div className="shrink-0 flex flex-col items-center">
+          <div className="relative w-[62px] h-[62px] flex items-center justify-center">
+            <svg
+              viewBox="0 0 60 60"
+              className="w-full h-full -rotate-90"
+              aria-hidden="true"
             >
-              {stampMain}
-            </span>
-            <span className="mt-1 text-[11px] font-medium whitespace-nowrap opacity-90">
-              {stampSub}
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                fill="none"
+                stroke="var(--bg-tint)"
+                strokeWidth="4.5"
+              />
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                fill="none"
+                stroke={style.ring}
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                style={{
+                  transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+            </svg>
+            <span
+              className={`absolute font-semibold tabular-nums tracking-[-0.03em] leading-none ${
+                ringValue.length >= 3 ? 'text-[13px]' : 'text-[18px]'
+              }`}
+              style={{ color: style.ink }}
+            >
+              {ringValue}
             </span>
           </div>
+          <span
+            className="mt-1 text-[11px] font-medium whitespace-nowrap"
+            style={{ color: style.ink }}
+          >
+            {ringCaption}
+          </span>
         </div>
       </div>
 
-      {/* Subtle Freshness Progress Track */}
-      {item.status === 'active' && (
-        <div className="px-4 pb-3">
-          <div
-            className="h-1 rounded-full overflow-hidden"
-            style={{ backgroundColor: 'var(--bg-tint)' }}
-          >
-            <div
-              className="h-full rounded-full transition-[width] duration-300 ease-out"
-              style={{
-                width: `${progressPct}%`,
-                backgroundColor: style.bar,
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Action Footer */}
+      {/* Tactile Apple Action Row */}
       <div
-        className="px-3.5 py-2.5 border-t flex items-center justify-between gap-2"
+        className="px-4 py-2.5 border-t flex items-center justify-between gap-2"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'color-mix(in srgb, var(--bg-tint) 36%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 45%, transparent)',
         }}
       >
         <div className="flex items-center gap-1.5 flex-wrap">
           {item.status === 'active' && (
-            <Tooltip content="导出 .ics 写入手机或电脑系统日历闹钟">
+            <Tooltip content="导出 .ics 写入手机或电脑系统原生闹钟日历">
               <Button variant="soft" size="xs" onClick={() => onExportIcs(item)}>
-                <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.65} />
+                <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.75} />
                 写进日历
               </Button>
             </Tooltip>
           )}
 
-          {item.status === 'active' && item.category === 'subscription' && (
-            <Tooltip content="按续费周期顺延到下一扣费日">
+          {canRenew && (
+            <Tooltip content="按周期顺延至下一个到期日">
               <Button variant="secondary" size="xs" onClick={() => onRenew(item)}>
-                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.65} />
+                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 续费顺延
               </Button>
             </Tooltip>
@@ -292,17 +319,17 @@ export function ItemCard({
 
           {item.status === 'active' ? (
             <Button variant="secondary" size="xs" onClick={() => onToggleArchive(item)}>
-              <Check className="w-3.5 h-3.5" strokeWidth={1.65} />
+              <Check className="w-3.5 h-3.5" strokeWidth={1.85} />
               {categoryMeta.doneActionLabel}
             </Button>
           ) : (
             <>
               <Button variant="secondary" size="xs" onClick={() => onToggleArchive(item)}>
-                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.65} />
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 恢复跟踪
               </Button>
               <Button variant="danger" size="xs" onClick={() => onDelete(item)}>
-                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.65} />
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 删除
               </Button>
             </>
@@ -315,7 +342,7 @@ export function ItemCard({
           onClick={() => onEdit(item)}
           aria-label={`编辑 ${item.name}`}
         >
-          <Pencil className="w-3.5 h-3.5" strokeWidth={1.65} />
+          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
           编辑
         </Button>
       </div>

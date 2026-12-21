@@ -10,7 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { ReminderItem } from '../types/item';
+import type { CategoryMeta, QuickTemplate, ReminderItem } from '../types/item';
 import {
   downloadJsonBackup,
   parseAndValidateBackup,
@@ -22,11 +22,20 @@ import { Dialog, DialogSheet } from './ui/dialog';
 interface BackupModalProps {
   open: boolean;
   items: ReminderItem[];
+  customCategories: CategoryMeta[];
+  customTemplates: QuickTemplate[];
   theme: ThemeMode;
   canInstallPwa: boolean;
   onTriggerInstallPwa: () => void;
   onToggleTheme: () => void;
-  onImportItems: (incoming: ReminderItem[], mode: 'merge' | 'replace') => void;
+  onImportBackup: (
+    payload: {
+      items: ReminderItem[];
+      customCategories: CategoryMeta[];
+      customTemplates: QuickTemplate[];
+    },
+    mode: 'merge' | 'replace',
+  ) => void;
   onClearDemoItems: () => void;
   onRestoreDemoItems: () => void;
   onClose: () => void;
@@ -35,11 +44,13 @@ interface BackupModalProps {
 export function BackupModal({
   open,
   items,
+  customCategories,
+  customTemplates,
   theme,
   canInstallPwa,
   onTriggerInstallPwa,
   onToggleTheme,
-  onImportItems,
+  onImportBackup,
   onClearDemoItems,
   onRestoreDemoItems,
   onClose,
@@ -62,13 +73,20 @@ export function BackupModal({
       return;
     }
 
-    onImportItems(result.items, importMode);
+    onImportBackup(
+      {
+        items: result.items,
+        customCategories: result.customCategories,
+        customTemplates: result.customTemplates,
+      },
+      importMode,
+    );
     setFeedback({
       type: 'ok',
       text:
         importMode === 'merge'
-          ? `已安全合并 ${result.items.length} 条记录`
-          : `已用备份覆盖恢复 ${result.items.length} 条记录`,
+          ? `已合并 ${result.items.length} 条记录与 ${result.customCategories.length} 个自定义分类`
+          : `已覆盖恢复 ${result.items.length} 条记录`,
     });
   };
 
@@ -76,49 +94,45 @@ export function BackupModal({
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogSheet
         title="本机备份与 App 设置"
-        description={`当前共保存 ${items.length} 条记录 · 100% 本地离线存储`}
-        icon={<DatabaseBackup className="w-5 h-5" strokeWidth={1.65} />}
-        className="sm:max-w-lg"
+        description={`共 ${items.length} 条记录 · ${customCategories.length} 个自定义分类 · 100% 本地离线`}
+        icon={<DatabaseBackup className="w-5 h-5" strokeWidth={1.75} />}
+        className="sm:max-w-[500px]"
       >
-        <div className="p-5 space-y-4 overflow-y-auto safe-bottom">
-          {/* Privacy assurance */}
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto safe-bottom">
+          {/* Privacy card */}
           <div
-            className="rounded-xl p-3.5 border flex items-start gap-2.5"
+            className="rounded-[16px] p-3.5 flex items-start gap-2.5"
             style={{
               backgroundColor: 'var(--ok-bg)',
-              borderColor: 'var(--ok-border)',
               color: 'var(--ok-ink)',
             }}
           >
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="text-xs leading-relaxed">
-              <strong>纯本地隐私保护</strong>：无需注册账号，所有药箱、账单与证件日期都只存在当前设备的浏览器本地空间，绝不上传任何服务器。更换设备前记得点下方导出备份。
+              <strong>纯本地隐私保护</strong>：无需注册账号，所有提醒、自定义分类与模板均仅存于当前设备本地空间，绝不上传服务器。
             </div>
           </div>
 
           {/* Export / Import */}
           <div
-            className="rounded-xl p-4 border space-y-3"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="rounded-[18px] p-4 space-y-3"
+            style={{ backgroundColor: 'var(--bg-canvas)' }}
           >
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold" style={{ color: 'var(--ink-1)' }}>
-                  换机 / 防丢数据备份
+                  换机 / 防丢完整备份
                 </div>
                 <div className="text-xs" style={{ color: 'var(--ink-3)' }}>
-                  导出标准 JSON 文件，随时导入到新手机或电脑
+                  同时包含记录、自定义分类与我的模板（兼容旧版备份）
                 </div>
               </div>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  downloadJsonBackup(items);
-                  setFeedback({ type: 'ok', text: `已导出 ${items.length} 条记录备份文件` });
+                  downloadJsonBackup(items, customCategories, customTemplates);
+                  setFeedback({ type: 'ok', text: `已导出完整备份（含 ${items.length} 条记录）` });
                 }}
               >
                 <Download className="w-3.5 h-3.5" />
@@ -135,26 +149,22 @@ export function BackupModal({
                 <button
                   type="button"
                   onClick={() => setImportMode('merge')}
-                  className="px-2.5 py-1 rounded-lg border font-medium cursor-pointer"
+                  className="px-3 py-1 rounded-full font-medium cursor-pointer"
                   style={{
                     backgroundColor:
                       importMode === 'merge' ? 'var(--brand-soft)' : 'var(--bg-surface)',
-                    borderColor:
-                      importMode === 'merge' ? 'var(--brand)' : 'var(--border-subtle)',
                     color: importMode === 'merge' ? 'var(--brand-ink)' : 'var(--ink-2)',
                   }}
                 >
-                  合并导入（保留现有）
+                  合并导入
                 </button>
                 <button
                   type="button"
                   onClick={() => setImportMode('replace')}
-                  className="px-2.5 py-1 rounded-lg border font-medium cursor-pointer"
+                  className="px-3 py-1 rounded-full font-medium cursor-pointer"
                   style={{
                     backgroundColor:
                       importMode === 'replace' ? 'var(--warn-bg)' : 'var(--bg-surface)',
-                    borderColor:
-                      importMode === 'replace' ? 'var(--warn-border)' : 'var(--border-subtle)',
                     color: importMode === 'replace' ? 'var(--warn-ink)' : 'var(--ink-2)',
                   }}
                 >
@@ -170,7 +180,7 @@ export function BackupModal({
                 className="hidden"
               />
               <Button
-                variant="secondary"
+                variant="surface"
                 size="md"
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full"
@@ -182,12 +192,10 @@ export function BackupModal({
 
             {feedback && (
               <p
-                className="text-xs px-3 py-2 rounded-lg border"
+                className="text-xs px-3 py-2 rounded-xl"
                 style={{
                   backgroundColor:
                     feedback.type === 'ok' ? 'var(--ok-bg)' : 'var(--danger-bg)',
-                  borderColor:
-                    feedback.type === 'ok' ? 'var(--ok-border)' : 'var(--danger-border)',
                   color: feedback.type === 'ok' ? 'var(--ok-ink)' : 'var(--danger-ink)',
                 }}
               >
@@ -198,11 +206,8 @@ export function BackupModal({
 
           {/* Install as App */}
           <div
-            className="rounded-xl p-4 border space-y-2"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="rounded-[18px] p-4 space-y-2"
+            style={{ backgroundColor: 'var(--bg-canvas)' }}
           >
             <div className="flex items-center justify-between gap-2">
               <div
@@ -210,7 +215,7 @@ export function BackupModal({
                 style={{ color: 'var(--ink-1)' }}
               >
                 <Smartphone className="w-4 h-4" style={{ color: 'var(--brand)' }} />
-                安装到手机 / 电脑桌面（离线 App）
+                添加到桌面（离线单机 App）
               </div>
               {canInstallPwa && (
                 <Button variant="primary" size="xs" onClick={onTriggerInstallPwa}>
@@ -228,7 +233,7 @@ export function BackupModal({
           <div className="grid grid-cols-2 gap-2.5">
             <Button variant="secondary" size="md" onClick={onToggleTheme}>
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-              {theme === 'light' ? '切换护眼暗黑' : '切换温暖浅色'}
+              {theme === 'light' ? '深色外观' : '浅色外观'}
             </Button>
 
             {demoCount > 0 ? (
@@ -253,7 +258,7 @@ export function BackupModal({
                 }}
               >
                 <RotateCcw className="w-4 h-4" />
-                载入演示示例
+                载入示例
               </Button>
             )}
           </div>

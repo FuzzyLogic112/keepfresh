@@ -1,6 +1,15 @@
-import type { BillingCycle, ItemStatus, ReminderItem, UrgencyLevel } from '../types/item';
+import {
+  CURRENCY_MAP,
+  type BillingCycle,
+  type CurrencyCode,
+  type ItemStatus,
+  type ReminderItem,
+  type ShelfLifeUnit,
+  type UrgencyLevel,
+} from '../types/item';
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MS_PER_DAY = 86_400_000;
 
 export function isLeapYear(year: number): boolean {
@@ -31,6 +40,10 @@ export function getDaysInMonth(year: number, month1Based: number): number {
 
 function formatParts(y: number, mo: number, d: number): string {
   return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export function isValidTimeString(value: string): boolean {
+  return TIME_RE.test(value);
 }
 
 export function formatLocalDate(date: Date): string {
@@ -79,6 +92,35 @@ export function addDays(baseDateStr: string, days: number): string {
   return formatParts(utc.getUTCFullYear(), utc.getUTCMonth() + 1, utc.getUTCDate());
 }
 
+export function addMonthsClamped(baseDateStr: string, months: number): string {
+  const { y, mo, d } = parseDateParts(baseDateStr);
+  const totalMonths = y * 12 + (mo - 1) + Math.trunc(months);
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
+  const clampedDay = Math.min(d, getDaysInMonth(targetYear, targetMonth));
+  return formatParts(targetYear, targetMonth, clampedDay);
+}
+
+/**
+ * Compute expiry date from a production/opened date + shelf-life duration.
+ * Example: 2026-01-31 + 18 months -> 2027-07-31; 2026-01-31 + 1 month -> 2026-02-28.
+ */
+export function calculateExpiryFromShelfLife(
+  productionDateStr: string,
+  amount: number,
+  unit: ShelfLifeUnit,
+): string {
+  const safeAmount = Math.max(1, Math.trunc(amount));
+  switch (unit) {
+    case 'days':
+      return addDays(productionDateStr, safeAmount);
+    case 'months':
+      return addMonthsClamped(productionDateStr, safeAmount);
+    case 'years':
+      return addMonthsClamped(productionDateStr, safeAmount * 12);
+  }
+}
+
 export function getDaysRemaining(
   expiryDateStr: string,
   todayStr: string = getTodayString(),
@@ -96,15 +138,6 @@ export function getUrgencyLevel(daysRemaining: number, status: ItemStatus): Urge
   if (daysRemaining <= 3) return 'urgent';
   if (daysRemaining <= 7) return 'soon';
   return 'healthy';
-}
-
-function addMonthsClamped(baseDateStr: string, months: number): string {
-  const { y, mo, d } = parseDateParts(baseDateStr);
-  const totalMonths = y * 12 + (mo - 1) + Math.trunc(months);
-  const targetYear = Math.floor(totalMonths / 12);
-  const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
-  const clampedDay = Math.min(d, getDaysInMonth(targetYear, targetMonth));
-  return formatParts(targetYear, targetMonth, clampedDay);
 }
 
 export function advanceBillingDate(
@@ -126,22 +159,35 @@ export function advanceBillingDate(
   }
 }
 
+export function convertToCny(price: number, currency: CurrencyCode = 'CNY'): number {
+  const rate = CURRENCY_MAP[currency]?.rateToCny ?? 1;
+  return price * rate;
+}
+
+export function formatMoney(price: number, currency: CurrencyCode = 'CNY'): string {
+  const symbol = CURRENCY_MAP[currency]?.symbol ?? '¥';
+  const rounded = Number.isInteger(price) ? String(price) : price.toFixed(2).replace(/\.?0+$/, '');
+  return `${symbol}${rounded}`;
+}
+
 export function calcMonthlyCost(
   price?: number,
   cycle: BillingCycle = 'monthly',
   customCycleDays?: number,
+  currency: CurrencyCode = 'CNY',
 ): number {
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return 0;
+  const cnyPrice = convertToCny(price, currency);
   switch (cycle) {
     case 'monthly':
-      return price;
+      return cnyPrice;
     case 'quarterly':
-      return price / 3;
+      return cnyPrice / 3;
     case 'yearly':
-      return price / 12;
+      return cnyPrice / 12;
     case 'custom': {
       const days = Math.max(1, customCycleDays ?? 30);
-      return (price * 30) / days;
+      return (cnyPrice * 30) / days;
     }
   }
 }
@@ -150,10 +196,12 @@ export function calcYearlyCost(
   price?: number,
   cycle: BillingCycle = 'monthly',
   customCycleDays?: number,
+  currency: CurrencyCode = 'CNY',
 ): number {
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return 0;
-  if (cycle === 'yearly') return price;
-  return calcMonthlyCost(price, cycle, customCycleDays) * 12;
+  const cnyPrice = convertToCny(price, currency);
+  if (cycle === 'yearly') return cnyPrice;
+  return calcMonthlyCost(price, cycle, customCycleDays, currency) * 12;
 }
 
 export function getCycleLabel(cycle?: BillingCycle, customCycleDays?: number): string {
@@ -179,15 +227,15 @@ export function getFreshnessPercent(item: ReminderItem, daysRemaining: number): 
       ? item.spanDays
       : item.category === 'fridge'
         ? 14
-        : item.category === 'subscription'
-          ? item.cycle === 'yearly'
-            ? 365
-            : item.cycle === 'quarterly'
-              ? 90
-              : 30
-          : item.category === 'medicine'
-            ? 180
-            : 365;
+        : item.cycle === 'yearly'
+          ? 365
+          : item.cycle === 'quarterly'
+            ? 90
+            : item.cycle === 'monthly'
+              ? 30
+              : item.category === 'medicine'
+                ? 180
+                : 90;
   return Math.max(6, Math.min(100, Math.round((daysRemaining / span) * 100)));
 }
 
@@ -197,16 +245,18 @@ export interface ItemsSummary {
   overdueCount: number;
   dueWithin7DaysCount: number;
   autoRenewSoonCount: number;
+  autoRenewActiveCount: number;
   monthlySubscriptionSpend: number;
   yearlySubscriptionSpend: number;
-  countsByCategory: Record<ReminderItem['category'], number>;
+  hasForeignCurrency: boolean;
+  countsByCategory: Record<string, number>;
 }
 
 export function summarizeItems(
   items: ReminderItem[],
   todayStr: string = getTodayString(),
 ): ItemsSummary {
-  const countsByCategory: Record<ReminderItem['category'], number> = {
+  const countsByCategory: Record<string, number> = {
     subscription: 0,
     medicine: 0,
     fridge: 0,
@@ -218,8 +268,10 @@ export function summarizeItems(
   let overdueCount = 0;
   let dueWithin7DaysCount = 0;
   let autoRenewSoonCount = 0;
+  let autoRenewActiveCount = 0;
   let monthlySubscriptionSpend = 0;
   let yearlySubscriptionSpend = 0;
+  let hasForeignCurrency = false;
 
   for (const item of items) {
     if (item.status === 'archived') {
@@ -227,20 +279,40 @@ export function summarizeItems(
       continue;
     }
     activeCount += 1;
-    countsByCategory[item.category] += 1;
+    countsByCategory[item.category] = (countsByCategory[item.category] ?? 0) + 1;
     const days = isValidDateString(item.expiryDate)
       ? getDaysRemaining(item.expiryDate, todayStr)
       : 0;
     if (days < 0) overdueCount += 1;
     if (days <= 7) {
       dueWithin7DaysCount += 1;
-      if (item.category === 'subscription' && item.autoRenew) {
+      if (item.autoRenew) {
         autoRenewSoonCount += 1;
       }
     }
-    if (item.category === 'subscription') {
-      monthlySubscriptionSpend += calcMonthlyCost(item.price, item.cycle, item.customCycleDays);
-      yearlySubscriptionSpend += calcYearlyCost(item.price, item.cycle, item.customCycleDays);
+    if (item.autoRenew) {
+      autoRenewActiveCount += 1;
+    }
+    // Any active recurring/priced item with a cycle (or subscription category) contributes to monthly cost
+    if (
+      typeof item.price === 'number' &&
+      item.price > 0 &&
+      (item.cycle !== undefined || item.category === 'subscription')
+    ) {
+      const currency = item.currency ?? 'CNY';
+      if (currency !== 'CNY') hasForeignCurrency = true;
+      monthlySubscriptionSpend += calcMonthlyCost(
+        item.price,
+        item.cycle ?? 'monthly',
+        item.customCycleDays,
+        currency,
+      );
+      yearlySubscriptionSpend += calcYearlyCost(
+        item.price,
+        item.cycle ?? 'monthly',
+        item.customCycleDays,
+        currency,
+      );
     }
   }
 
@@ -250,8 +322,10 @@ export function summarizeItems(
     overdueCount,
     dueWithin7DaysCount,
     autoRenewSoonCount,
+    autoRenewActiveCount,
     monthlySubscriptionSpend,
     yearlySubscriptionSpend,
+    hasForeignCurrency,
     countsByCategory,
   };
 }

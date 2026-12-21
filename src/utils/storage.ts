@@ -1,5 +1,14 @@
-import type { BackupPayload, BillingCycle, CategoryId, ReminderItem } from '../types/item';
-import { isValidDateString } from './dateCalc';
+import type {
+  BackupPayloadV2,
+  BillingCycle,
+  CategoryColorId,
+  CategoryIconId,
+  CategoryMeta,
+  CurrencyCode,
+  QuickTemplate,
+  ReminderItem,
+} from '../types/item';
+import { isValidDateString, isValidTimeString } from './dateCalc';
 
 const DB_NAME = 'keepfresh-db';
 const DB_VERSION = 1;
@@ -7,26 +16,61 @@ const STORE_NAME = 'items';
 const FALLBACK_KEY = 'keepfresh:items:v1';
 const INITIALIZED_KEY = 'keepfresh:initialized:v1';
 const THEME_KEY = 'keepfresh:theme:v1';
+const CUSTOM_CATEGORIES_KEY = 'keepfresh:custom-categories:v1';
+const CUSTOM_TEMPLATES_KEY = 'keepfresh:custom-templates:v1';
 
-const VALID_CATEGORIES = new Set<CategoryId>(['subscription', 'medicine', 'fridge', 'document']);
 const VALID_CYCLES = new Set<BillingCycle>(['monthly', 'quarterly', 'yearly', 'custom']);
+const VALID_CURRENCIES = new Set<CurrencyCode>(['CNY', 'USD', 'HKD', 'EUR', 'JPY']);
+const VALID_COLORS = new Set<CategoryColorId>([
+  'blue',
+  'teal',
+  'green',
+  'orange',
+  'red',
+  'purple',
+  'pink',
+  'slate',
+]);
+const VALID_ICONS = new Set<CategoryIconId>([
+  'credit-card',
+  'pill',
+  'refrigerator',
+  'file-badge',
+  'sparkles',
+  'car',
+  'paw',
+  'home',
+  'droplets',
+  'ticket',
+  'shield',
+  'package',
+]);
 
 export type ThemeMode = 'light' | 'dark';
 
 export function createBackupPayload(
   items: ReminderItem[],
   now: Date = new Date(),
-): BackupPayload {
+  customCategories: CategoryMeta[] = [],
+  customTemplates: QuickTemplate[] = [],
+): BackupPayloadV2 {
   return {
     app: 'keepfresh',
-    version: 1,
+    version: 2,
     exportedAt: now.toISOString(),
     items,
+    customCategories,
+    customTemplates,
   };
 }
 
 export type ValidationResult =
-  | { ok: true; items: ReminderItem[] }
+  | {
+      ok: true;
+      items: ReminderItem[];
+      customCategories: CategoryMeta[];
+      customTemplates: QuickTemplate[];
+    }
   | { ok: false; error: string };
 
 function isValidItem(raw: unknown): raw is ReminderItem {
@@ -34,10 +78,20 @@ function isValidItem(raw: unknown): raw is ReminderItem {
   const obj = raw as Record<string, unknown>;
   if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
   if (typeof obj.name !== 'string' || obj.name.trim().length === 0) return false;
-  if (typeof obj.category !== 'string' || !VALID_CATEGORIES.has(obj.category as CategoryId)) {
+  if (typeof obj.category !== 'string' || obj.category.trim().length === 0) return false;
+  if (typeof obj.expiryDate !== 'string' || !isValidDateString(obj.expiryDate)) return false;
+  if (
+    obj.productionDate !== undefined &&
+    (typeof obj.productionDate !== 'string' || !isValidDateString(obj.productionDate))
+  ) {
     return false;
   }
-  if (typeof obj.expiryDate !== 'string' || !isValidDateString(obj.expiryDate)) return false;
+  if (
+    obj.remindTime !== undefined &&
+    (typeof obj.remindTime !== 'string' || !isValidTimeString(obj.remindTime))
+  ) {
+    return false;
+  }
   if (obj.status !== 'active' && obj.status !== 'archived') return false;
   if (
     !Array.isArray(obj.remindDaysBefore) ||
@@ -47,6 +101,11 @@ function isValidItem(raw: unknown): raw is ReminderItem {
   }
   if (obj.price !== undefined) {
     if (typeof obj.price !== 'number' || !Number.isFinite(obj.price) || obj.price < 0) {
+      return false;
+    }
+  }
+  if (obj.currency !== undefined) {
+    if (typeof obj.currency !== 'string' || !VALID_CURRENCIES.has(obj.currency as CurrencyCode)) {
       return false;
     }
   }
@@ -64,6 +123,37 @@ function isValidItem(raw: unknown): raw is ReminderItem {
       return false;
     }
   }
+  if (obj.tags !== undefined) {
+    if (!Array.isArray(obj.tags) || !obj.tags.every((t) => typeof t === 'string')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isValidCategoryMeta(raw: unknown): raw is CategoryMeta {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
+  if (typeof obj.label !== 'string' || obj.label.trim().length === 0) return false;
+  if (typeof obj.icon !== 'string' || !VALID_ICONS.has(obj.icon as CategoryIconId)) return false;
+  if (typeof obj.color !== 'string' || !VALID_COLORS.has(obj.color as CategoryColorId)) return false;
+  return true;
+}
+
+function isValidQuickTemplate(raw: unknown): raw is QuickTemplate {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
+  if (typeof obj.name !== 'string' || obj.name.trim().length === 0) return false;
+  if (typeof obj.category !== 'string' || obj.category.trim().length === 0) return false;
+  if (
+    typeof obj.defaultDaysFromNow !== 'number' ||
+    !Number.isFinite(obj.defaultDaysFromNow) ||
+    obj.defaultDaysFromNow < 0
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -79,8 +169,12 @@ export function parseAndValidateBackup(rawText: string): ValidationResult {
     return { ok: false, error: '备份文件结构无效，未改动现有记录。' };
   }
   const obj = parsed as Record<string, unknown>;
-  if (obj.app !== 'keepfresh' || obj.version !== 1 || !Array.isArray(obj.items)) {
-    return { ok: false, error: '不是保鲜防忘（KeepFresh v1）的备份文件，已拒绝导入。' };
+  if (
+    obj.app !== 'keepfresh' ||
+    (obj.version !== 1 && obj.version !== 2) ||
+    !Array.isArray(obj.items)
+  ) {
+    return { ok: false, error: '不是保鲜防忘（KeepFresh）的备份文件，已拒绝导入。' };
   }
 
   const normalized: ReminderItem[] = [];
@@ -96,13 +190,47 @@ export function parseAndValidateBackup(rawText: string): ValidationResult {
     normalized.push({
       ...entry,
       name: entry.name.trim(),
+      category: entry.category.trim(),
       notes: typeof entry.notes === 'string' ? entry.notes.trim() : undefined,
+      tags: Array.isArray(entry.tags)
+        ? entry.tags.map((t) => t.trim()).filter(Boolean)
+        : undefined,
       createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : nowIso,
       updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : nowIso,
     });
   }
 
-  return { ok: true, items: normalized };
+  const customCategories: CategoryMeta[] = Array.isArray(obj.customCategories)
+    ? obj.customCategories
+        .filter(isValidCategoryMeta)
+        .map((c) => ({
+          ...c,
+          label: c.label.trim(),
+          shortLabel: (c.shortLabel || c.label).trim().slice(0, 4),
+          defaultRemindDays:
+            Array.isArray(c.defaultRemindDays) && c.defaultRemindDays.length > 0
+              ? c.defaultRemindDays
+              : [7, 3, 0],
+          doneActionLabel: (c.doneActionLabel || '已完成').trim(),
+          isBuiltin: false,
+        }))
+    : [];
+
+  const customTemplates: QuickTemplate[] = Array.isArray(obj.customTemplates)
+    ? obj.customTemplates
+        .filter(isValidQuickTemplate)
+        .map((t) => ({
+          ...t,
+          name: t.name.trim(),
+          remindDaysBefore:
+            Array.isArray(t.remindDaysBefore) && t.remindDaysBefore.length > 0
+              ? t.remindDaysBefore
+              : [7, 3, 0],
+          isCustom: true,
+        }))
+    : [];
+
+  return { ok: true, items: normalized, customCategories, customTemplates };
 }
 
 export function mergeImportedItems(
@@ -116,6 +244,13 @@ export function mergeImportedItems(
   for (const item of incoming) {
     map.set(item.id, item);
   }
+  return Array.from(map.values());
+}
+
+export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const x of existing) map.set(x.id, x);
+  for (const x of incoming) map.set(x.id, x);
   return Array.from(map.values());
 }
 
@@ -205,6 +340,38 @@ export async function saveStoredItems(items: ReminderItem[]): Promise<void> {
   }
 }
 
+export function loadCustomCategories(): CategoryMeta[] {
+  const raw = safeGetLocalStorage(CUSTOM_CATEGORIES_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter(isValidCategoryMeta);
+  } catch {
+    // ignore corrupted data
+  }
+  return [];
+}
+
+export function saveCustomCategories(categories: CategoryMeta[]): void {
+  safeSetLocalStorage(CUSTOM_CATEGORIES_KEY, JSON.stringify(categories));
+}
+
+export function loadCustomTemplates(): QuickTemplate[] {
+  const raw = safeGetLocalStorage(CUSTOM_TEMPLATES_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter(isValidQuickTemplate);
+  } catch {
+    // ignore corrupted data
+  }
+  return [];
+}
+
+export function saveCustomTemplates(templates: QuickTemplate[]): void {
+  safeSetLocalStorage(CUSTOM_TEMPLATES_KEY, JSON.stringify(templates));
+}
+
 export function loadSavedTheme(): ThemeMode {
   const saved = safeGetLocalStorage(THEME_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
@@ -215,8 +382,13 @@ export function saveTheme(mode: ThemeMode): void {
   safeSetLocalStorage(THEME_KEY, mode);
 }
 
-export function downloadJsonBackup(items: ReminderItem[], filename?: string): void {
-  const payload = createBackupPayload(items);
+export function downloadJsonBackup(
+  items: ReminderItem[],
+  customCategories: CategoryMeta[] = [],
+  customTemplates: QuickTemplate[] = [],
+  filename?: string,
+): void {
+  const payload = createBackupPayload(items, new Date(), customCategories, customTemplates);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8',
   });

@@ -16,17 +16,19 @@ export function Switch({ checked, onCheckedChange, id, ariaLabel }: SwitchProps)
       checked={checked}
       onCheckedChange={onCheckedChange}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200 ease-out',
-        checked
-          ? 'bg-[var(--brand)] border-transparent'
-          : 'bg-[var(--bg-hover)] border-[var(--border-subtle)]',
+        'relative inline-flex h-[26px] w-[46px] shrink-0 cursor-pointer items-center rounded-full p-[2px]',
+        'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
       )}
+      style={{
+        backgroundColor: checked ? 'var(--switch-on)' : 'var(--switch-off)',
+      }}
     >
       <SwitchPrimitive.Thumb
         className={cn(
-          'pointer-events-none block h-4.5 w-4.5 rounded-full bg-white shadow-sm',
-          'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
-          checked ? 'translate-x-[22px]' : 'translate-x-[3px]',
+          'pointer-events-none block h-[22px] w-[22px] rounded-full bg-white',
+          'shadow-[0_2px_5px_rgba(0,0,0,0.18),0_0.5px_1px_rgba(0,0,0,0.1)]',
+          'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          checked ? 'translate-x-[20px]' : 'translate-x-0',
         )}
       />
     </SwitchPrimitive.Root>

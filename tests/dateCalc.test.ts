@@ -4,9 +4,12 @@ import {
   advanceBillingDate,
   calcMonthlyCost,
   calcYearlyCost,
+  calculateExpiryFromShelfLife,
+  formatMoney,
   getDaysRemaining,
   getUrgencyLevel,
   isValidDateString,
+  isValidTimeString,
   summarizeItems,
 } from '../src/utils/dateCalc';
 import type { ReminderItem } from '../src/types/item';
@@ -94,5 +97,41 @@ describe('dateCalc', () => {
     } finally {
       Date.prototype.getDate = origGetDate;
     }
+  });
+
+  it('computes expiry dates accurately from production date + shelf-life duration', () => {
+    expect(calculateExpiryFromShelfLife('2026-01-31', 1, 'months')).toBe('2026-02-28');
+    expect(calculateExpiryFromShelfLife('2026-01-31', 18, 'months')).toBe('2027-07-31');
+    expect(calculateExpiryFromShelfLife('2024-02-29', 1, 'years')).toBe('2025-02-28');
+    expect(calculateExpiryFromShelfLife('2026-12-21', 45, 'days')).toBe('2027-02-04');
+  });
+
+  it('supports multi-currency recurring items across custom categories', () => {
+    expect(isValidTimeString('08:30')).toBe(true);
+    expect(isValidTimeString('25:00')).toBe(false);
+    expect(formatMoney(20, 'USD')).toBe('$20');
+
+    const items: ReminderItem[] = [
+      makeItem({
+        id: 'usd-1',
+        category: 'subscription',
+        expiryDate: '2026-12-28',
+        price: 20,
+        currency: 'USD',
+        cycle: 'monthly',
+      }),
+      makeItem({
+        id: 'pet-1',
+        category: 'custom-pet',
+        expiryDate: '2026-12-25',
+        price: 90,
+        currency: 'CNY',
+        cycle: 'quarterly',
+      }),
+    ];
+    const summary = summarizeItems(items, '2026-12-21');
+    expect(summary.hasForeignCurrency).toBe(true);
+    expect(summary.countsByCategory['custom-pet']).toBe(1);
+    expect(summary.monthlySubscriptionSpend).toBeCloseTo(20 * 7.25 + 30, 2);
   });
 });
