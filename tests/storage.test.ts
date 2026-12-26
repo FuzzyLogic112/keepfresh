@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildStarterDemoItems } from '../src/data/templates';
 import {
   createBackupPayload,
   mergeImportedItems,
@@ -51,6 +52,46 @@ describe('storage backup validation & merge', () => {
     expect(merged).toHaveLength(2);
     expect(merged.find((i) => i.id === 'item-1')?.name).toBe('鲜牛奶 1L（更新）');
     expect(merged.find((i) => i.id === 'item-2')?.name).toBe('布洛芬');
+  });
+
+  it('keeps edited or renewed examples when restoring demos or merging a starter backup', () => {
+    const demos = buildStarterDemoItems('2026-12-21');
+    const edited = { ...demos[0], name: '我的提醒', isDemo: false };
+    const renewed = { ...demos[1], expiryDate: '2027-01-26', isDemo: false };
+    const merged = mergeImportedItems([edited, renewed], demos);
+    expect(merged.filter((item) => !item.isDemo)).toEqual([edited, renewed]);
+    expect(merged.filter((item) => item.isDemo)).toEqual(demos.slice(2));
+    expect(mergeImportedItems(demos, [edited])[0]).toEqual(edited);
+  });
+
+  it('rejects duplicate record IDs before IndexedDB can overwrite a reminder', () => {
+    const duplicate = createBackupPayload([baseItem, { ...baseItem, name: '另一条提醒' }]);
+    expect(parseAndValidateBackup(JSON.stringify(duplicate)).ok).toBe(false);
+  });
+
+  it('rejects malformed category and template data instead of silently restoring a partial backup', () => {
+    const payload = createBackupPayload([baseItem]);
+    const category = { id: 'cat', label: '生活', icon: 'home', color: 'pink' };
+    const template = { id: 'tpl', name: '交租', category: 'cat', defaultDaysFromNow: 30 };
+    for (const badFields of [
+      { customCategories: undefined },
+      { customTemplates: undefined },
+      { customCategories: null },
+      { customCategories: [category, category] },
+      { customCategories: [category, {}] },
+      { customCategories: [{ ...category, shortLabel: 123 }] },
+      { customCategories: [{ ...category, doneActionLabel: [] }] },
+      { customCategories: [{ ...category, defaultRemindDays: ['3'] }] },
+      { customTemplates: [template, template] },
+      { customTemplates: [template, {}] },
+      { customTemplates: [{ ...template, tags: 'invalid' }] },
+      { customTemplates: [{ ...template, remindTime: '25:00' }] },
+      { customTemplates: [{ ...template, price: -1 }] },
+      { customTemplates: [{ ...template, remindDaysBefore: [-1] }] },
+    ]) {
+      const raw = JSON.stringify({ ...payload, ...badFields });
+      expect(parseAndValidateBackup(raw).ok).toBe(false);
+    }
   });
 
   it('never throws when localStorage throws SecurityError in strict privacy mode', async () => {

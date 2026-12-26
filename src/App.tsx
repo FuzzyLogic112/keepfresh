@@ -495,7 +495,7 @@ export default function App() {
 
   const handleRestoreDemo = () => {
     persistItems((prev) => mergeImportedItems(prev, buildStarterDemoItems(todayStr)));
-    toast.success('已载入 5 条演示示例');
+    toast.success('已载入可用示例，保留已编辑的提醒');
   };
 
   const handleImportBackup = (
