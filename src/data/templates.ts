@@ -1,6 +1,14 @@
 import type { QuickTemplate, ReminderItem } from '../types/item';
 import { addDays, getTodayString } from '../utils/dateCalc';
 
+export const QUICK_DATE_PRESETS = [
+  { label: '+3 天', amount: 3, unit: 'days' },
+  { label: '+7 天', amount: 7, unit: 'days' },
+  { label: '+1 个月', amount: 1, unit: 'months' },
+  { label: '+3 个月', amount: 3, unit: 'months' },
+  { label: '+1 年', amount: 1, unit: 'years' },
+] as const;
+
 export const QUICK_TEMPLATES: QuickTemplate[] = [
   // 会员续费 (6)
   {
