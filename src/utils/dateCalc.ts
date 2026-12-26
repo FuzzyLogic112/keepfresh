@@ -103,6 +103,7 @@ export function addMonthsClamped(baseDateStr: string, months: number): string {
 
 /**
  * Compute expiry date from a production/opened date + shelf-life duration.
+ * Return an empty date while either input is incomplete or invalid.
  * Example: 2026-01-31 + 18 months -> 2027-07-31; 2026-01-31 + 1 month -> 2026-02-28.
  */
 export function calculateExpiryFromShelfLife(
@@ -110,14 +111,16 @@ export function calculateExpiryFromShelfLife(
   amount: number,
   unit: ShelfLifeUnit,
 ): string {
-  const safeAmount = Math.max(1, Math.trunc(amount));
+  if (!isValidDateString(productionDateStr) || !Number.isSafeInteger(amount) || amount < 1) {
+    return '';
+  }
   switch (unit) {
     case 'days':
-      return addDays(productionDateStr, safeAmount);
+      return addDays(productionDateStr, amount);
     case 'months':
-      return addMonthsClamped(productionDateStr, safeAmount);
+      return addMonthsClamped(productionDateStr, amount);
     case 'years':
-      return addMonthsClamped(productionDateStr, safeAmount * 12);
+      return addMonthsClamped(productionDateStr, amount * 12);
   }
 }
 
