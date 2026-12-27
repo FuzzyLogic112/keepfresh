@@ -279,7 +279,7 @@ export function BackupModal({
                 size="md"
                 onClick={() => {
                   onRestoreDemoItems();
-                  setFeedback({ type: 'ok', text: '已载入 5 条演示示例' });
+                  setFeedback({ type: 'ok', text: '已载入可用示例，保留已编辑的提醒' });
                 }}
               >
                 <RotateCcw className="w-4 h-4" />

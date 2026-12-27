@@ -11,7 +11,7 @@ import {
   type ReminderItem,
   type ShelfLifeUnit,
 } from '../types/item';
-import { QUICK_TEMPLATES } from '../data/templates';
+import { QUICK_DATE_PRESETS, QUICK_TEMPLATES } from '../data/templates';
 import {
   addDays,
   calculateExpiryFromShelfLife,
@@ -47,14 +47,6 @@ const REMIND_PRESETS = [
   { days: 3, label: '提前 3 天' },
   { days: 1, label: '提前 1 天' },
   { days: 0, label: '当天' },
-];
-
-const QUICK_DATE_PRESETS = [
-  { label: '+3 天', days: 3 },
-  { label: '+7 天', days: 7 },
-  { label: '+1 个月', days: 30 },
-  { label: '+3 个月', days: 90 },
-  { label: '+1 年', days: 365 },
 ];
 
 function createId(prefix = 'kf'): string {
@@ -175,13 +167,10 @@ export function AddEditModal({
     }
   }, [open, editingItem, defaultCategory, categoryMap, today]);
 
-  // Auto-calculate expiryDate when in shelf-life calculator mode
-  const computedShelfExpiry =
-    dateMode === 'shelf' && isValidDateString(productionDate) && Number(shelfAmountStr) >= 1
+  const effectiveExpiryDate =
+    dateMode === 'shelf'
       ? calculateExpiryFromShelfLife(productionDate, Number(shelfAmountStr), shelfUnit)
       : expiryDate;
-
-  const effectiveExpiryDate = dateMode === 'shelf' ? computedShelfExpiry : expiryDate;
 
   const allTemplates = [...customTemplates, ...QUICK_TEMPLATES];
   const templatesForCategory = allTemplates.filter((t) => t.category === category);
@@ -259,7 +248,7 @@ export function AddEditModal({
       return;
     }
     if (!isValidDateString(effectiveExpiryDate)) {
-      setError('请选择有效的到期日期或生产日期');
+      setError(dateMode === 'shelf' ? '请填写有效的生产日期和保质期' : '请选择有效的到期日期');
       return;
     }
     if (!isValidTimeString(remindTime)) {
@@ -516,11 +505,12 @@ export function AddEditModal({
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_DATE_PRESETS.map((preset) => (
                     <button
-                      key={preset.days}
+                      key={preset.label}
                       type="button"
                       onClick={() => {
-                        setExpiryDate(addDays(today, preset.days));
-                        setSpanDays(preset.days);
+                        const date = calculateExpiryFromShelfLife(today, preset.amount, preset.unit);
+                        setExpiryDate(date);
+                        setSpanDays(getDaysRemaining(date, today));
                       }}
                       className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-transform duration-150 active:scale-[0.95]"
                       style={{
@@ -591,7 +581,7 @@ export function AddEditModal({
                   }}
                 >
                   <span>自动推算到期日</span>
-                  <strong>{computedShelfExpiry}</strong>
+                  <strong>{effectiveExpiryDate || '待填写'}</strong>
                 </div>
               </div>
             )}

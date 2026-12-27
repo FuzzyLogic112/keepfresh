@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { QUICK_DATE_PRESETS } from '../src/data/templates';
 import {
   addDays,
   advanceBillingDate,
@@ -105,6 +106,24 @@ describe('dateCalc', () => {
     expect(calculateExpiryFromShelfLife('2026-01-31', 18, 'months')).toBe('2027-07-31');
     expect(calculateExpiryFromShelfLife('2024-02-29', 1, 'years')).toBe('2025-02-28');
     expect(calculateExpiryFromShelfLife('2026-12-21', 45, 'days')).toBe('2027-02-04');
+  });
+
+  it('uses calendar months and years for quick expiry presets', () => {
+    const quickDate = (base: string, label: string) => {
+      const preset = QUICK_DATE_PRESETS.find((entry) => entry.label === label)!;
+      return calculateExpiryFromShelfLife(base, preset.amount, preset.unit);
+    };
+    expect(quickDate('2026-01-31', '+1 个月')).toBe('2026-02-28');
+    expect(quickDate('2026-01-31', '+3 个月')).toBe('2026-04-30');
+    expect(quickDate('2023-03-01', '+1 年')).toBe('2024-03-01');
+    expect(quickDate('2026-12-31', '+3 天')).toBe('2027-01-03');
+  });
+
+  it('leaves expiry unset for incomplete or invalid shelf-life inputs', () => {
+    expect(calculateExpiryFromShelfLife('', 3, 'days')).toBe('');
+    expect(calculateExpiryFromShelfLife('2026-01-31', Number(''), 'months')).toBe('');
+    expect(calculateExpiryFromShelfLife('2026-01-31', 1.5, 'years')).toBe('');
+    expect(calculateExpiryFromShelfLife('2026-01-31', Number.NaN, 'months')).toBe('');
   });
 
   it('supports multi-currency recurring items across custom categories', () => {

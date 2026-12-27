@@ -85,29 +85,19 @@ export type ValidationResult =
     }
   | { ok: false; error: string };
 
-function isValidItem(raw: unknown): raw is ReminderItem {
-  if (!raw || typeof raw !== 'object') return false;
-  const obj = raw as Record<string, unknown>;
+function isValidDayList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((d) => Number.isSafeInteger(d) && d >= 0);
+}
+
+function hasValidReminderFields(obj: Record<string, unknown>): boolean {
   if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
   if (typeof obj.name !== 'string' || obj.name.trim().length === 0) return false;
   if (typeof obj.category !== 'string' || obj.category.trim().length === 0) return false;
-  if (typeof obj.expiryDate !== 'string' || !isValidDateString(obj.expiryDate)) return false;
-  if (
-    obj.productionDate !== undefined &&
-    (typeof obj.productionDate !== 'string' || !isValidDateString(obj.productionDate))
-  ) {
-    return false;
-  }
+  if (obj.notes !== undefined && typeof obj.notes !== 'string') return false;
+  if (obj.autoRenew !== undefined && typeof obj.autoRenew !== 'boolean') return false;
   if (
     obj.remindTime !== undefined &&
     (typeof obj.remindTime !== 'string' || !isValidTimeString(obj.remindTime))
-  ) {
-    return false;
-  }
-  if (obj.status !== 'active' && obj.status !== 'archived') return false;
-  if (
-    !Array.isArray(obj.remindDaysBefore) ||
-    !obj.remindDaysBefore.every((d) => typeof d === 'number' && Number.isFinite(d) && d >= 0)
   ) {
     return false;
   }
@@ -143,11 +133,29 @@ function isValidItem(raw: unknown): raw is ReminderItem {
   return true;
 }
 
+function isValidItem(raw: unknown): raw is ReminderItem {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  if (!hasValidReminderFields(obj) || !isValidDayList(obj.remindDaysBefore)) return false;
+  if (typeof obj.expiryDate !== 'string' || !isValidDateString(obj.expiryDate)) return false;
+  if (
+    obj.productionDate !== undefined &&
+    (typeof obj.productionDate !== 'string' || !isValidDateString(obj.productionDate))
+  ) {
+    return false;
+  }
+  if (obj.isDemo !== undefined && typeof obj.isDemo !== 'boolean') return false;
+  return obj.status === 'active' || obj.status === 'archived';
+}
+
 function isValidCategoryMeta(raw: unknown): raw is CategoryMeta {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
   if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
   if (typeof obj.label !== 'string' || obj.label.trim().length === 0) return false;
+  if (obj.shortLabel !== undefined && typeof obj.shortLabel !== 'string') return false;
+  if (obj.doneActionLabel !== undefined && typeof obj.doneActionLabel !== 'string') return false;
+  if (obj.defaultRemindDays !== undefined && !isValidDayList(obj.defaultRemindDays)) return false;
   if (typeof obj.icon !== 'string' || !VALID_ICONS.has(obj.icon as CategoryIconId)) return false;
   if (typeof obj.color !== 'string' || !VALID_COLORS.has(obj.color as CategoryColorId)) return false;
   return true;
@@ -156,9 +164,8 @@ function isValidCategoryMeta(raw: unknown): raw is CategoryMeta {
 function isValidQuickTemplate(raw: unknown): raw is QuickTemplate {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
-  if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return false;
-  if (typeof obj.name !== 'string' || obj.name.trim().length === 0) return false;
-  if (typeof obj.category !== 'string' || obj.category.trim().length === 0) return false;
+  if (!hasValidReminderFields(obj)) return false;
+  if (obj.remindDaysBefore !== undefined && !isValidDayList(obj.remindDaysBefore)) return false;
   if (
     typeof obj.defaultDaysFromNow !== 'number' ||
     !Number.isFinite(obj.defaultDaysFromNow) ||
@@ -167,6 +174,10 @@ function isValidQuickTemplate(raw: unknown): raw is QuickTemplate {
     return false;
   }
   return true;
+}
+
+function hasDuplicateIds(entries: { id: string }[]): boolean {
+  return new Set(entries.map((entry) => entry.id)).size !== entries.length;
 }
 
 export function parseAndValidateBackup(rawText: string): ValidationResult {
@@ -212,35 +223,37 @@ export function parseAndValidateBackup(rawText: string): ValidationResult {
     });
   }
 
-  const customCategories: CategoryMeta[] = Array.isArray(obj.customCategories)
-    ? obj.customCategories
-        .filter(isValidCategoryMeta)
-        .map((c) => ({
-          ...c,
-          label: c.label.trim(),
-          shortLabel: (c.shortLabel || c.label).trim().slice(0, 4),
-          defaultRemindDays:
-            Array.isArray(c.defaultRemindDays) && c.defaultRemindDays.length > 0
-              ? c.defaultRemindDays
-              : [7, 3, 0],
-          doneActionLabel: (c.doneActionLabel || '已完成').trim(),
-          isBuiltin: false,
-        }))
-    : [];
+  // Only v1 backups predate custom categories and templates. Never silently
+  // discard a malformed collection, as a restore can replace existing data.
+  const categories =
+    obj.version === 1 && obj.customCategories === undefined ? [] : obj.customCategories;
+  const templates =
+    obj.version === 1 && obj.customTemplates === undefined ? [] : obj.customTemplates;
+  if (!Array.isArray(categories) || !categories.every(isValidCategoryMeta)) {
+    return { ok: false, error: '自定义分类格式无效，未改动现有记录。' };
+  }
+  if (!Array.isArray(templates) || !templates.every(isValidQuickTemplate)) {
+    return { ok: false, error: '自定义模板格式无效，未改动现有记录。' };
+  }
+  if (hasDuplicateIds(normalized) || hasDuplicateIds(categories) || hasDuplicateIds(templates)) {
+    return { ok: false, error: '备份中存在重复的记录、分类或模板 ID，未改动现有记录。' };
+  }
 
-  const customTemplates: QuickTemplate[] = Array.isArray(obj.customTemplates)
-    ? obj.customTemplates
-        .filter(isValidQuickTemplate)
-        .map((t) => ({
-          ...t,
-          name: t.name.trim(),
-          remindDaysBefore:
-            Array.isArray(t.remindDaysBefore) && t.remindDaysBefore.length > 0
-              ? t.remindDaysBefore
-              : [7, 3, 0],
-          isCustom: true,
-        }))
-    : [];
+  const customCategories = categories.map((c) => ({
+    ...c,
+    label: c.label.trim(),
+    shortLabel: (c.shortLabel || c.label).trim().slice(0, 4),
+    defaultRemindDays: c.defaultRemindDays?.length ? c.defaultRemindDays : [7, 3, 0],
+    doneActionLabel: (c.doneActionLabel || '已完成').trim(),
+    isBuiltin: false,
+  }));
+
+  const customTemplates = templates.map((t) => ({
+    ...t,
+    name: t.name.trim(),
+    remindDaysBefore: t.remindDaysBefore?.length ? t.remindDaysBefore : [7, 3, 0],
+    isCustom: true,
+  }));
 
   return { ok: true, items: normalized, customCategories, customTemplates };
 }
@@ -254,6 +267,9 @@ export function mergeImportedItems(
     map.set(item.id, item);
   }
   for (const item of incoming) {
+    // Editing or renewing a demo promotes it to a personal reminder with the same ID.
+    const current = map.get(item.id);
+    if (item.isDemo && current && !current.isDemo) continue;
     map.set(item.id, item);
   }
   return Array.from(map.values());
